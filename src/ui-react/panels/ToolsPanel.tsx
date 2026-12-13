@@ -13,7 +13,9 @@ export function ToolsPanel({ horizontal = false }: { horizontal?: boolean }) {
     <nav
       className={cn(
         "gap-0.5 p-1",
-        horizontal ? "flex overflow-x-auto" : "flex h-full flex-col overflow-y-auto",
+        horizontal
+          ? "flex overflow-x-auto"
+          : "flex h-full w-min max-w-full min-w-0 flex-col overflow-y-auto",
       )}
       aria-label={text.tools}
     >

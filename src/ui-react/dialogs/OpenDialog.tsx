@@ -42,7 +42,7 @@ export function OpenDialog() {
         </div>
         <div className="flex max-h-64 flex-col gap-1 overflow-y-auto">
           {projects.length === 0 ? (
-            <p className="text-sm text-muted-foreground">—</p>
+            <p className="text-sm text-muted-foreground">{text.emptyProjects}</p>
           ) : (
             projects.map((project) => (
               <div key={project.id} className="flex items-center gap-2 rounded border px-2 py-1">

@@ -55,7 +55,7 @@ describe("mosaic layout", () => {
         {
           type: "split",
           direction: "row",
-          splitPercentages: [7, 68, 25],
+          splitPercentages: [3, 72, 25],
           children: [
             "tools",
             "canvas",

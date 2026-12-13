@@ -126,6 +126,15 @@
   box-shadow: none !important;
   height: 1.75rem !important;
 }
+.mosaic-pixeluz .mosaic-window-controls {
+  flex: 0 0 auto;
+}
+.mosaic-pixeluz .mosaic-panel-tools .mosaic-window-title {
+  padding-left: 0.375rem;
+}
+.mosaic-pixeluz .mosaic-panel-tools .mosaic-window-body {
+  align-items: flex-start;
+}
 .mosaic-window-title {
   color: var(--foreground) !important;
   font-size: 0.75rem !important;

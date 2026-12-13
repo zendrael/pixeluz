@@ -15,6 +15,9 @@ const LEGACY_KEYS = ["pixeluz.mosaic"] as const;
 const PANEL_IDS: readonly PanelId[] = ["tools", "canvas", "preview", "colors", "layers", "timeline"];
 const REQUIRED_SIDE: readonly PanelId[] = ["preview", "colors", "layers"];
 
+/** Icon tool rail: `size-8` buttons + `p-1` (see ToolsPanel). */
+export const TOOLS_PANEL_MIN_PX = 40;
+
 /** Default: tools | canvas | (preview/colors/layers stacked) over timeline — same places as before. */
 export const DEFAULT_MOSAIC: MosaicTree = {
   type: "split",
@@ -24,7 +27,7 @@ export const DEFAULT_MOSAIC: MosaicTree = {
     {
       type: "split",
       direction: "row",
-      splitPercentages: [7, 68, 25],
+      splitPercentages: [3, 72, 25],
       children: [
         "tools",
         "canvas",

@@ -117,7 +117,14 @@ export function Header({ mosaicValue, onResetLayout, onShowPanel }: HeaderProps)
         </IconBtn>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button type="button" variant="outline" size="icon-xs" title={text.tools} aria-label={text.tools} className="hidden lg:inline-flex">
+            <Button
+              type="button"
+              variant="outline"
+              size="icon-xs"
+              title={text.panelsMenu}
+              aria-label={text.panelsMenu}
+              className="hidden lg:inline-flex"
+            >
               <LayoutTemplate className="size-3.5" />
             </Button>
           </DropdownMenuTrigger>

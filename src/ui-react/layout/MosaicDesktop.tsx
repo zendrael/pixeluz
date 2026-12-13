@@ -24,6 +24,7 @@ import { PreviewPanel } from "@/ui-react/panels/PreviewPanel";
 import { TimelinePanel } from "@/ui-react/panels/TimelinePanel";
 import { ToolsPanel } from "@/ui-react/panels/ToolsPanel";
 import { MOSAIC_TOOLBAR_CONTROLS } from "@/ui-react/layout/MosaicToolbar";
+import { TOOLS_PANEL_MIN_PX } from "@/ui/mosaic-layout";
 
 function toNode(tree: MosaicTree): MosaicNode<PanelId> {
   return tree as MosaicNode<PanelId>;
@@ -59,6 +60,7 @@ export function MosaicDesktop({ value, onChange }: MosaicDesktopProps) {
     <MosaicWindow<PanelId>
       path={path}
       title={TITLES[id]()}
+      {...(id === "tools" ? { className: "mosaic-panel-tools" } : {})}
       createNode={() => "canvas"}
       toolbarControls={MOSAIC_TOOLBAR_CONTROLS}
     >
@@ -99,7 +101,10 @@ export function MosaicDesktop({ value, onChange }: MosaicDesktopProps) {
           onChange(tree);
         }}
         renderTile={renderTile}
-        resize={{ minimumPaneSizePercentage: 6 }}
+        resize={{
+          minimumPaneSizePercentage: { row: 2, column: 6 },
+          minimumPaneSizePx: { row: TOOLS_PANEL_MIN_PX },
+        }}
       />
     </div>
   );
