@@ -86,11 +86,11 @@ describe("mosaic layout", () => {
     expect(readMosaicLayout()).toEqual(DEFAULT_MOSAIC);
   });
 
-  it("falls back to default on invalid or legacy side trees", () => {
-    localStorage.setItem("pixeluz.mosaic", "{not-json");
+  it("falls back to default on invalid, legacy, or incomplete trees", () => {
+    localStorage.setItem("pixeluz.mosaic.v2", "{not-json");
     expect(readMosaicLayout()).toEqual(DEFAULT_MOSAIC);
 
-    localStorage.setItem("pixeluz.mosaic", JSON.stringify({ type: "split", direction: "row", children: ["bogus"] }));
+    localStorage.setItem("pixeluz.mosaic.v2", JSON.stringify({ type: "split", direction: "row", children: ["bogus"] }));
     expect(readMosaicLayout()).toEqual(DEFAULT_MOSAIC);
 
     localStorage.setItem(
@@ -102,11 +102,17 @@ describe("mosaic layout", () => {
       }),
     );
     expect(readMosaicLayout()).toEqual(DEFAULT_MOSAIC);
+
+    writeMosaicLayout("canvas");
+    expect(readMosaicLayout()).toEqual(DEFAULT_MOSAIC);
   });
 
   it("resets stored layout to default", () => {
-    writeMosaicLayout("canvas");
-    expect(missingPanels(readMosaicLayout())).toEqual(["tools", "preview", "colors", "layers", "timeline"]);
+    writeMosaicLayout({
+      type: "split",
+      direction: "row",
+      children: ["tools", "canvas"],
+    });
     expect(resetMosaicLayout()).toEqual(DEFAULT_MOSAIC);
     expect(readMosaicLayout()).toEqual(DEFAULT_MOSAIC);
   });

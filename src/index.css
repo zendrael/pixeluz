@@ -103,24 +103,18 @@
   overflow: hidden;
 }
 
-/* react-mosaic dark chrome
-   mosaic-root is a flex-1 sibling of header/tabs/options — never use height:100%
-   here or it fills the whole app and clips the chrome above. */
-.mosaic {
-  background: var(--background) !important;
-  height: 100% !important;
-  width: 100% !important;
-}
-.mosaic-root {
-  position: relative;
-  flex: 1 1 0;
-  min-height: 0;
-  min-width: 0;
-  height: auto;
-}
-.mosaic-root > .mosaic {
+/* Host for Mosaic — do NOT reuse .mosaic-root; the library owns that class
+   (absolute inset inside .mosaic) for tile bounding boxes. */
+.pixeluz-mosaic-host {
   position: absolute;
   inset: 0;
+  min-height: 0;
+  min-width: 0;
+}
+.pixeluz-mosaic-host > .mosaic {
+  height: 100%;
+  width: 100%;
+  background: var(--background);
 }
 .mosaic-window,
 .mosaic-preview {
@@ -148,7 +142,7 @@
 .mosaic-window-controls .additional-controls-button {
   background: transparent !important;
 }
-.mosaic-split .-mosaic-split-line {
+.mosaic-split .mosaic-split-line {
   box-shadow: 0 0 0 1px var(--border) !important;
 }
 

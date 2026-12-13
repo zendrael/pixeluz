@@ -9,9 +9,11 @@ export type MosaicTree =
       splitPercentages?: number[];
     };
 
-const KEY = "pixeluz.mosaic";
+const KEY = "pixeluz.mosaic.v2";
+const LEGACY_KEYS = ["pixeluz.mosaic"] as const;
 
 const PANEL_IDS: readonly PanelId[] = ["tools", "canvas", "preview", "colors", "layers", "timeline"];
+const REQUIRED_SIDE: readonly PanelId[] = ["preview", "colors", "layers"];
 
 /** Default: tools | canvas | (preview/colors/layers stacked) over timeline — same places as before. */
 export const DEFAULT_MOSAIC: MosaicTree = {
@@ -50,10 +52,12 @@ export function missingPanels(tree: MosaicTree): PanelId[] {
 
 export function readMosaicLayout(): MosaicTree {
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = localStorage.getItem(KEY) ?? LEGACY_KEYS.map((key) => localStorage.getItem(key)).find(Boolean) ?? null;
     if (!raw) return cloneDefault();
     const parsed: unknown = JSON.parse(raw);
     if (!isValidTree(parsed)) return cloneDefault();
+    // Incomplete trees (closed side panels / pre-split layouts) snap back to default.
+    if (REQUIRED_SIDE.some((id) => !collectLeaves(parsed).includes(id))) return cloneDefault();
     return parsed;
   } catch {
     return cloneDefault();

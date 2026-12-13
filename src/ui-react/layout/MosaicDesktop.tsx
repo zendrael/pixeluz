@@ -78,9 +78,9 @@ export function MosaicDesktop({ value, onChange }: MosaicDesktopProps) {
   ), []);
 
   return (
-    <div className="mosaic-root absolute inset-0">
+    <div className="pixeluz-mosaic-host">
       <Mosaic<PanelId>
-        className="mosaic-blueprint-theme mosaic-pixeluz"
+        className="mosaic-pixeluz"
         value={node}
         onChange={(next) => {
           if (!next) return;
