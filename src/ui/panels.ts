@@ -1,6 +1,6 @@
 import { rgbaToCss, rgbaToHex } from "../domain/color";
 import type { PalettePreset } from "../domain/palettes";
-import { celGridModel } from "../domain/sprite";
+import { celCellState, celGridModel, tagBarModel } from "../domain/sprite";
 import type { ImageBuffer, Rgba, Slice, SpriteDocument, Tileset } from "../domain/types";
 import { bindingOrder, formatChord, type BindingId, type Bindings } from "../input/shortcuts";
 import { compositeFrame } from "../render/composite";
@@ -123,7 +123,7 @@ function tilePreview(tile: ImageBuffer): string {
   return canvas.toDataURL();
 }
 
-export function renderTags(hosts: HTMLElement[], doc: SpriteDocument): void {
+export function renderTags(hosts: HTMLElement[], doc: SpriteDocument, hasFrameSelection = false): void {
   const html = doc.tags
     .map(
       (tag) => `<div class="d-flex flex-wrap align-items-center gap-1 mb-1">
@@ -136,6 +136,7 @@ export function renderTags(hosts: HTMLElement[], doc: SpriteDocument): void {
           <option value="ping-pong" ${tag.direction === "ping-pong" ? "selected" : ""}>${text.loopPing}</option>
         </select>
         <button type="button" class="btn btn-sm btn-outline-secondary" data-action="use-tag" data-tag-id="${tag.id}">${text.useTag}</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-action="tag-to-selection" data-tag-id="${tag.id}" ${hasFrameSelection ? "" : "disabled"}>${text.tagToSelection}</button>
         <button type="button" class="btn btn-sm btn-outline-secondary" data-action="delete-tag" data-tag-id="${tag.id}" title="${text.deleteTag}" aria-label="${text.deleteTag}">${icon("x")}</button>
       </div>`,
     )
@@ -159,12 +160,27 @@ export function renderFrames(
   doc: SpriteDocument,
   activeIndex: number,
   activeLayerId = "",
+  selection: { from: number; to: number } | null = null,
 ): void {
   const { layerIds, frameIds } = celGridModel(doc);
+  const tags = tagBarModel(doc);
+  const frameCount = Math.max(1, frameIds.length);
+  const tagTrack = tags.length
+    ? `<div class="cel-grid-corner cel-tag-corner"></div><div class="cel-tag-track" style="grid-column: 2 / span ${frameCount}">${tags
+        .map((tag) => {
+          const left = (tag.from / frameCount) * 100;
+          const width = ((tag.to - tag.from + 1) / frameCount) * 100;
+          return `<button type="button" class="cel-tag-bar cel-tag-bar-${tag.colorIndex}" data-action="use-tag" data-tag-id="${tag.id}" style="left:${left}%;width:${width}%" title="${escapeHtml(tag.name)}"><span>${escapeHtml(tag.name)}</span></button>`;
+        })
+        .join("")}</div>`
+    : "";
   const header = `<div class="cel-grid-corner"></div>${frameIds
     .map((frameId, index) => {
       const duration = doc.frames.find((frame) => frame.id === frameId)?.durationMs ?? 100;
-      return `<div class="cel-grid-frame-label small text-center${index === activeIndex ? " text-primary fw-semibold" : ""}"><div>${index + 1}</div><div class="cel-duration-badge text-secondary">${duration}</div></div>`;
+      const inSelection = selection && index >= selection.from && index <= selection.to;
+      const active = index === activeIndex ? " text-primary fw-semibold" : "";
+      const selected = inSelection ? " is-frame-selected" : "";
+      return `<div class="cel-grid-frame-label small text-center${active}${selected}" data-frame-header="${index}"><div>${index + 1}</div><div class="cel-duration-badge text-secondary">${duration}</div></div>`;
     })
     .join("")}`;
   const rows = layerIds
@@ -174,20 +190,24 @@ export function renderFrames(
       const cells = frameIds
         .map((frameId, index) => {
           const active = index === activeIndex && layerId === activeLayerId ? " border-primary" : "";
-          return `<button type="button" class="frame-cell btn btn-outline-secondary p-1${active}" data-frame-index="${index}" data-layer-id="${layerId}" title="${name} · ${index + 1}"><canvas class="frame-thumb" data-frame-id="${frameId}" data-layer-id="${layerId}" width="${doc.width}" height="${doc.height}"></canvas></button>`;
+          const state = celCellState(doc, layerId, frameId);
+          const empty = state.empty ? " is-empty" : "";
+          const linked = state.linked ? `<span class="cel-link-badge" aria-hidden="true">L</span>` : "";
+          return `<button type="button" class="frame-cell btn btn-outline-secondary p-1${active}${empty}" data-frame-index="${index}" data-layer-id="${layerId}" title="${name} · ${index + 1}"><canvas class="frame-thumb" data-frame-id="${frameId}" data-layer-id="${layerId}" width="${doc.width}" height="${doc.height}"></canvas>${linked}</button>`;
         })
         .join("");
       return `<div class="cel-grid-layer-label small text-truncate" title="${name}">${name}</div>${cells}`;
     })
     .join("");
-  const columns = Math.max(1, frameIds.length + 1);
-  const html = `<div class="cel-grid" style="grid-template-columns:minmax(4.5rem,7rem) repeat(${Math.max(1, frameIds.length)}, max-content)">${header}${rows}</div>`;
+  const columns = Math.max(1, frameCount + 1);
+  const html = `<div class="cel-grid" style="grid-template-columns:minmax(4.5rem,7rem) repeat(${frameCount}, max-content)">${tagTrack}${header}${rows}</div>`;
   for (const host of hosts) {
     host.innerHTML = html;
     host.style.setProperty("--cel-columns", String(columns));
     for (const canvas of host.querySelectorAll<HTMLCanvasElement>("canvas.frame-thumb")) {
       const frameId = canvas.dataset.frameId;
-      if (frameId) drawThumb(canvas, doc, frameId);
+      const layerId = canvas.dataset.layerId;
+      if (frameId && layerId) drawThumb(canvas, doc, frameId, layerId);
     }
   }
 }
@@ -236,8 +256,11 @@ function blendOver(base: ImageBuffer, overlay: ImageBuffer): Uint8ClampedArray {
   return pixels;
 }
 
-export function drawThumb(canvas: HTMLCanvasElement, doc: SpriteDocument, frameId: string): void {
-  const image = compositeFrame(doc, frameId, { references: true });
+export function drawThumb(canvas: HTMLCanvasElement, doc: SpriteDocument, frameId: string, layerId?: string): void {
+  const image = compositeFrame(doc, frameId, {
+    references: true,
+    ...(layerId ? { layerId } : {}),
+  });
   if (canvas.width !== image.width || canvas.height !== image.height) {
     canvas.width = image.width;
     canvas.height = image.height;
@@ -298,6 +321,7 @@ function bindingLabel(id: BindingId): string {
   if (id === "select-all") return text.selectAll;
   if (id === "deselect") return text.deselect;
   if (id === "delete-selection") return text.deleteSelection;
+  if (id === "swap-colors") return text.swapColors;
   return text.pasteSelection;
 }
 

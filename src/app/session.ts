@@ -12,12 +12,14 @@ import {
   AddFrameCommand,
   DeleteFrameCommand,
   SetFrameDurationCommand,
+  SetFramesDurationCommand,
   duplicateCels,
 } from "../commands/frame-commands";
 import { History } from "../commands/history";
 import { AddLayerCommand, AddTilemapCommand, DeleteLayerCommand, MoveLayerCommand, RenameLayerCommand } from "../commands/layer-commands";
 import {
   AddTagCommand,
+  CopyCelCommand,
   CopyCelsCommand,
   DeleteTagCommand,
   LinkCelsCommand,
@@ -36,12 +38,13 @@ import { PaintStrokeCommand } from "../commands/paint-stroke";
 import { rgbaEqual } from "../domain/color";
 import { filterPixels, type FilterKind, type FilterOptions } from "../domain/filters";
 import { fitColor } from "../domain/quantize";
-import type { BayerSize, BrushShape, GradientKind, InkId, SelectMode, SymmetryMode, TileMode } from "../domain/draw-options";
+import type { BayerSize, BrushShape, BucketFill, GradientKind, InkId, SelectMode, SymmetryMode, TileMode } from "../domain/draw-options";
 import { DEFAULT_BACKGROUND, DEFAULT_FOREGROUND, createSprite } from "../domain/factory";
 import { createId } from "../domain/ids";
 import { textDots } from "../domain/bitmap-font";
 import { cloneImage, createImage, diffSnapshot, getPixel, setPixel } from "../domain/image-buffer";
 import { MAX_BRUSH_SIZE, MAX_FRAME_MS, MAX_LAYERS, MAX_SPRITE_SIZE, MAX_ZOOM, MIN_FRAME_MS, MIN_SPRITE_SIZE, MIN_ZOOM, gridCell } from "../domain/limits";
+import { onionStepAlpha } from "../domain/onion";
 import { framesInPlaybackOrder, playbackBounds, stepPlayback } from "../domain/playback";
 import { rotsprite } from "../domain/rotsprite";
 import {
@@ -90,6 +93,7 @@ export class EditorSession implements EditorApi {
   tile: TileMode = "off";
   gradientKind: GradientKind = "linear";
   bayer: BayerSize = 4;
+  bucketFill: BucketFill = "solid";
   selectMode: SelectMode = "replace";
   floodTolerance = 0;
   selection: Uint8Array | null = null;
@@ -100,6 +104,12 @@ export class EditorSession implements EditorApi {
   onionOpacityAfter = 0.18;
   onionTintBefore: Rgba = { r: 80, g: 160, b: 255, a: 255 };
   onionTintAfter: Rgba = { r: 255, g: 120, b: 80, a: 255 };
+  onionCurrentLayerOnly = true;
+  celClipboard: { layerId: string; frameId: string } | null = null;
+  selectedFrameFrom: number | null = null;
+  selectedFrameTo: number | null = null;
+  frameRangeMode = false;
+  private rangeAnchor: number | null = null;
   collapsedGroups = new Set<string>();
   tileDrawMode: TileDrawMode = "tiles";
   selectedTile = 1;
@@ -195,6 +205,14 @@ export class EditorSession implements EditorApi {
     this.emit("chrome");
   }
 
+  swapColors(): void {
+    const previous = this.foreground;
+    this.foreground = this.background;
+    this.background = previous;
+    this.dirty = true;
+    this.emit("chrome");
+  }
+
   setColorMode(mode: ColorMode): void {
     if (mode === this.doc.colorMode) return;
     this.run(new SetColorModeCommand(mode));
@@ -251,12 +269,13 @@ export class EditorSession implements EditorApi {
 
   onionLayers(): Array<{ image: ImageBuffer; alpha: number; tint: Rgba }> {
     const layers: Array<{ image: ImageBuffer; alpha: number; tint: Rgba }> = [];
+    const layerOpt = this.onionCurrentLayerOnly ? { layerId: this.activeLayerId } : {};
     for (let step = this.onionBefore; step >= 1; step -= 1) {
       const frame = this.doc.frames[this.activeFrameIndex - step];
       if (frame) {
         layers.push({
-          image: compositeFrame(this.doc, frame.id, { references: true }),
-          alpha: this.onionOpacityBefore,
+          image: compositeFrame(this.doc, frame.id, { references: true, ...layerOpt }),
+          alpha: onionStepAlpha(this.onionOpacityBefore, step),
           tint: this.onionTintBefore,
         });
       }
@@ -265,8 +284,8 @@ export class EditorSession implements EditorApi {
       const frame = this.doc.frames[this.activeFrameIndex + step];
       if (frame) {
         layers.push({
-          image: compositeFrame(this.doc, frame.id, { references: true }),
-          alpha: this.onionOpacityAfter,
+          image: compositeFrame(this.doc, frame.id, { references: true, ...layerOpt }),
+          alpha: onionStepAlpha(this.onionOpacityAfter, step),
           tint: this.onionTintAfter,
         });
       }
@@ -280,6 +299,17 @@ export class EditorSession implements EditorApi {
     if (nextBefore === this.onionBefore && nextAfter === this.onionAfter) return;
     this.onionBefore = nextBefore;
     this.onionAfter = nextAfter;
+    this.emit("canvas");
+  }
+
+  toggleOnionPreset(): void {
+    if (this.onionBefore > 0 || this.onionAfter > 0) this.setOnion(0, 0);
+    else this.setOnion(1, 1);
+  }
+
+  setOnionCurrentLayerOnly(value: boolean): void {
+    if (this.onionCurrentLayerOnly === value) return;
+    this.onionCurrentLayerOnly = value;
     this.emit("canvas");
   }
 
@@ -542,11 +572,89 @@ export class EditorSession implements EditorApi {
   }
 
   setFrameDuration(value: number): void {
+    const duration = Math.max(MIN_FRAME_MS, Math.min(MAX_FRAME_MS, Math.round(value)));
+    const range = this.frameSelectionBounds();
+    if (range) {
+      const changes = this.doc.frames.slice(range.from, range.to + 1).map((frame) => ({
+        frameId: frame.id,
+        before: frame.durationMs,
+        after: duration,
+      })).filter((change) => change.before !== change.after);
+      if (changes.length === 0) return;
+      this.run(new SetFramesDurationCommand(changes));
+      return;
+    }
     const frame = this.doc.frames[this.activeFrameIndex];
     if (!frame) return;
-    const duration = Math.max(MIN_FRAME_MS, Math.min(MAX_FRAME_MS, Math.round(value)));
     if (duration === frame.durationMs) return;
     this.run(new SetFrameDurationCommand(frame.id, frame.durationMs, duration));
+  }
+
+  frameSelectionBounds(): { from: number; to: number } | null {
+    if (this.selectedFrameFrom === null || this.selectedFrameTo === null) return null;
+    const last = Math.max(0, this.doc.frames.length - 1);
+    const from = Math.max(0, Math.min(last, Math.min(this.selectedFrameFrom, this.selectedFrameTo)));
+    const to = Math.max(0, Math.min(last, Math.max(this.selectedFrameFrom, this.selectedFrameTo)));
+    return { from, to };
+  }
+
+  clearFrameSelection(): void {
+    if (this.selectedFrameFrom === null && this.selectedFrameTo === null) return;
+    this.selectedFrameFrom = null;
+    this.selectedFrameTo = null;
+    this.rangeAnchor = null;
+    this.emit("document");
+  }
+
+  setFrameRangeMode(value: boolean): void {
+    if (this.frameRangeMode === value) return;
+    this.frameRangeMode = value;
+    if (!value) this.rangeAnchor = null;
+    this.emit("chrome");
+  }
+
+  selectFrameIndex(index: number, options: { extend?: boolean } = {}): void {
+    const last = Math.max(0, this.doc.frames.length - 1);
+    const next = Math.max(0, Math.min(last, index));
+    if (this.frameRangeMode) {
+      if (this.rangeAnchor === null) {
+        this.rangeAnchor = next;
+        this.selectedFrameFrom = next;
+        this.selectedFrameTo = next;
+        this.activeFrameIndex = next;
+        this.cache = null;
+        this.emit("document");
+        return;
+      }
+      this.selectedFrameFrom = Math.min(this.rangeAnchor, next);
+      this.selectedFrameTo = Math.max(this.rangeAnchor, next);
+      this.rangeAnchor = null;
+      this.frameRangeMode = false;
+      this.activeFrameIndex = next;
+      this.cache = null;
+      this.emit("document");
+      return;
+    }
+    if (options.extend) {
+      const anchor = this.rangeAnchor ?? this.activeFrameIndex;
+      this.rangeAnchor = anchor;
+      this.selectedFrameFrom = Math.min(anchor, next);
+      this.selectedFrameTo = Math.max(anchor, next);
+      this.activeFrameIndex = next;
+      this.cache = null;
+      this.emit("document");
+      return;
+    }
+    this.selectedFrameFrom = null;
+    this.selectedFrameTo = null;
+    this.rangeAnchor = null;
+    this.setActiveFrame(next);
+  }
+
+  applyTagToSelection(tagId: string): void {
+    const bounds = this.frameSelectionBounds();
+    if (!bounds) return;
+    this.updateTag(tagId, { from: bounds.from, to: bounds.to });
   }
 
   setName(name: string): void {
@@ -860,7 +968,8 @@ export class EditorSession implements EditorApi {
   }
 
   reversePlaybackRange(): void {
-    const bounds = playbackBounds(this.doc, this.activeFrameIndex);
+    const selection = this.frameSelectionBounds();
+    const bounds = selection ?? playbackBounds(this.doc, this.activeFrameIndex);
     if (bounds.to <= bounds.from) return;
     this.run(new ReverseFramesCommand(bounds.from, bounds.to));
   }
@@ -885,12 +994,48 @@ export class EditorSession implements EditorApi {
     this.run(new CopyCelsCommand(source.id, target.id));
   }
 
+  armCelCopy(): void {
+    const frame = this.doc.frames[this.activeFrameIndex];
+    if (!frame || !this.activeLayerId) return;
+    if (!findCel(this.doc, this.activeLayerId, frame.id)) return;
+    this.celClipboard = { layerId: this.activeLayerId, frameId: frame.id };
+    this.emit("chrome");
+  }
+
+  clearCelClipboard(): void {
+    if (!this.celClipboard) return;
+    this.celClipboard = null;
+    this.emit("chrome");
+  }
+
+  pasteCelClipboard(layerId: string, frameId: string): boolean {
+    const clip = this.celClipboard;
+    if (!clip) return false;
+    if (clip.layerId !== layerId || clip.frameId === frameId) {
+      this.celClipboard = null;
+      this.emit("chrome");
+      return false;
+    }
+    this.run(new CopyCelCommand(clip.layerId, clip.frameId, frameId));
+    this.celClipboard = null;
+    return true;
+  }
+
+  copyActiveCelTo(frameId: string): void {
+    const source = this.doc.frames[this.activeFrameIndex];
+    if (!source || !this.activeLayerId || source.id === frameId) return;
+    this.run(new CopyCelCommand(this.activeLayerId, source.id, frameId));
+  }
+
   addTag(): void {
+    const bounds = this.frameSelectionBounds();
+    const from = bounds?.from ?? this.activeFrameIndex;
+    const to = bounds?.to ?? this.activeFrameIndex;
     const tag: Tag = {
       id: createId(),
       name: `Tag ${this.doc.tags.length + 1}`,
-      from: this.activeFrameIndex,
-      to: this.activeFrameIndex,
+      from,
+      to,
       direction: "forward",
     };
     this.run(new AddTagCommand(tag));
@@ -1225,6 +1370,12 @@ export class EditorSession implements EditorApi {
   setBayer(size: BayerSize): void {
     if (size === this.bayer) return;
     this.bayer = size;
+    this.emit("chrome");
+  }
+
+  setBucketFill(mode: BucketFill): void {
+    if (mode === this.bucketFill) return;
+    this.bucketFill = mode;
     this.emit("chrome");
   }
 

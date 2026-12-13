@@ -6,6 +6,8 @@ import { blendRgb } from "./blend";
 
 export interface CompositeOptions {
   references?: boolean;
+  /** When set, only this layer contributes (still respects visibility / reference rules). */
+  layerId?: string;
 }
 
 function blendPixel(
@@ -68,6 +70,7 @@ function blit(dst: ImageBuffer, src: ImageBuffer, ox: number, oy: number, opacit
 export function compositeFrame(doc: SpriteDocument, frameId: string, options: CompositeOptions = {}): ImageBuffer {
   const out = createImage(doc.width, doc.height);
   for (const layer of doc.layers) {
+    if (options.layerId && layer.id !== options.layerId) continue;
     if (!layerContributes(doc, layer, options.references === true)) continue;
     const cel = doc.cels.find((item) => item.layerId === layer.id && item.frameId === frameId);
     if (!cel || cel.opacity <= 0) continue;

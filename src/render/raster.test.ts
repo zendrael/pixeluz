@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createImage, getPixel, setPixel } from "../domain/image-buffer";
-import { constrainSquare, ellipsePixels, floodFill, linePixels, rectanglePixels, snapLineEnd } from "./raster";
+import { constrainSquare, ellipsePixels, floodFill, floodFillDither, linePixels, rectanglePixels, snapLineEnd } from "./raster";
 
 const red = { r: 255, g: 0, b: 0, a: 255 };
 const blue = { r: 0, g: 0, b: 255, a: 255 };
@@ -66,5 +66,18 @@ describe("raster", () => {
     setPixel(image, 1, 0, { r: 250, g: 0, b: 0, a: 255 });
     expect(floodFill(image, 0, 0, blue, 10)).toHaveLength(2);
     expect(getPixel(image, 1, 0)).toEqual(blue);
+  });
+
+  it("flood fills a region with Bayer FG/BG dither", () => {
+    const image = createImage(2, 2);
+    const green = { r: 0, g: 255, b: 0, a: 255 };
+    const changes = floodFillDither(image, 0, 0, red, blue, 2);
+    expect(changes).toHaveLength(4);
+    expect(getPixel(image, 0, 0)).toEqual(red);
+    expect(getPixel(image, 1, 0)).toEqual(blue);
+    expect(getPixel(image, 0, 1)).toEqual(blue);
+    expect(getPixel(image, 1, 1)).toEqual(red);
+    setPixel(image, 0, 0, green);
+    expect(floodFillDither(image, 1, 1, red, blue, 2)).toHaveLength(0);
   });
 });

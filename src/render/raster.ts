@@ -1,6 +1,7 @@
 import { getPixel, setPixel } from "../domain/image-buffer";
 import { rgbaEqual, rgbaWithinTolerance } from "../domain/color";
 import type { ImageBuffer, PixelChange, Rgba } from "../domain/types";
+import { bayerValue } from "./bayer";
 
 export function linePixels(x0: number, y0: number, x1: number, y1: number): Array<[number, number]> {
   const points: Array<[number, number]> = [];
@@ -251,6 +252,42 @@ export function floodFill(image: ImageBuffer, x: number, y: number, color: Rgba,
     setPixel(image, cx, cy, color);
     changes.push({ x: cx, y: cy, before: { ...current }, after: { ...color } });
     stack.push([cx + 1, cy], [cx - 1, cy], [cx, cy + 1], [cx, cy - 1]);
+  }
+  return changes;
+}
+
+/** Flood-fill with Bayer dither between fg and bg (50% threshold). */
+export function floodFillDither(
+  image: ImageBuffer,
+  x: number,
+  y: number,
+  fg: Rgba,
+  bg: Rgba,
+  bayer: 2 | 4 | 8,
+  tolerance = 0,
+): PixelChange[] {
+  const target = getPixel(image, x, y);
+  if (!target) return [];
+  const limit = Math.max(0, Math.min(255, Math.round(tolerance)));
+  const threshold = (bayer * bayer) / 2;
+  const seen = new Uint8Array(image.width * image.height);
+  const changes: PixelChange[] = [];
+  const stack: Array<[number, number]> = [[x, y]];
+  while (stack.length > 0) {
+    const next = stack.pop();
+    if (!next) break;
+    const [cx, cy] = next;
+    if (cx < 0 || cy < 0 || cx >= image.width || cy >= image.height) continue;
+    const index = cy * image.width + cx;
+    if (seen[index]) continue;
+    seen[index] = 1;
+    const current = getPixel(image, cx, cy);
+    if (!current || !rgbaWithinTolerance(current, target, limit)) continue;
+    const color = bayerValue(bayer, cx, cy) < threshold ? fg : bg;
+    stack.push([cx + 1, cy], [cx - 1, cy], [cx, cy + 1], [cx, cy - 1]);
+    if (rgbaEqual(current, color)) continue;
+    setPixel(image, cx, cy, color);
+    changes.push({ x: cx, y: cy, before: { ...current }, after: { ...color } });
   }
   return changes;
 }

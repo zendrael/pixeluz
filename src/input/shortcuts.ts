@@ -15,7 +15,8 @@ export type BindingId =
   | "paste"
   | "select-all"
   | "deselect"
-  | "delete-selection";
+  | "delete-selection"
+  | "swap-colors";
 
 export type Bindings = Record<BindingId, string>;
 
@@ -33,6 +34,7 @@ export type Shortcut =
   | { type: "select-all" }
   | { type: "deselect" }
   | { type: "delete-selection" }
+  | { type: "swap-colors" }
   | { type: "space"; down: boolean };
 
 const ORDER: BindingId[] = [
@@ -50,6 +52,7 @@ const ORDER: BindingId[] = [
   "select-all",
   "deselect",
   "delete-selection",
+  "swap-colors",
 ];
 
 const EXTRA: Partial<Record<BindingId, string[]>> = {
@@ -85,6 +88,7 @@ export function defaultBindings(): Bindings {
     "select-all": "mod+a",
     deselect: "escape",
     "delete-selection": "delete",
+    "swap-colors": "x",
   } as Bindings;
   for (const tool of TOOL_META) bindings[tool.id] = tool.key;
   return bindings;
@@ -207,7 +211,8 @@ function toShortcut(id: BindingId): Shortcut {
     id === "paste" ||
     id === "select-all" ||
     id === "deselect" ||
-    id === "delete-selection"
+    id === "delete-selection" ||
+    id === "swap-colors"
   ) {
     return { type: id };
   }

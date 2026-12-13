@@ -67,6 +67,29 @@ export class SetFrameDurationCommand implements Command {
   }
 }
 
+/** One undo step for setting duration on several frames. */
+export class SetFramesDurationCommand implements Command {
+  readonly label = "Duração";
+
+  constructor(
+    private readonly changes: Array<{ frameId: string; before: number; after: number }>,
+  ) {}
+
+  execute(doc: SpriteDocument): void {
+    for (const change of this.changes) {
+      const frame = doc.frames.find((item) => item.id === change.frameId);
+      if (frame) frame.durationMs = change.after;
+    }
+  }
+
+  undo(doc: SpriteDocument): void {
+    for (const change of this.changes) {
+      const frame = doc.frames.find((item) => item.id === change.frameId);
+      if (frame) frame.durationMs = change.before;
+    }
+  }
+}
+
 export function duplicateCels(source: Cel[], frameId: string): Cel[] {
   return source.map((cel) => {
     const copy: Cel = {

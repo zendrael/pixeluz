@@ -19,6 +19,7 @@ describe("atalhos", () => {
     expect(shortcutForChord("escape", bindings)).toEqual({ type: "deselect" });
     expect(shortcutForChord("delete", bindings)).toEqual({ type: "delete-selection" });
     expect(shortcutForChord("backspace", bindings)).toEqual({ type: "delete-selection" });
+    expect(shortcutForChord("x", bindings)).toEqual({ type: "swap-colors" });
   });
 
   it("recusa um atalho que já pertence a outra ação", () => {

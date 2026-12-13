@@ -29,7 +29,7 @@ describe("opções da ferramenta", () => {
     expect(optionGroupsFor("line", false)).not.toContain("perfect");
     expect(optionGroupsFor("gradient", false)).toEqual(["gradient", "bayer"]);
     expect(optionGroupsFor("select-wand", false)).toEqual(["tile", "tolerance", "select"]);
-    expect(optionGroupsFor("bucket", false)).toEqual(["tile", "tolerance"]);
+    expect(optionGroupsFor("bucket", false)).toEqual(["tile", "tolerance", "bucket-fill", "bayer"]);
     expect(optionGroupsFor("move", false)).toEqual(["transform"]);
     expect(optionGroupsFor("pencil", true)).toContain("transform");
     expect(optionGroupsFor("hand", false)).toEqual([]);

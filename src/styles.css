@@ -294,6 +294,46 @@ body {
   min-height: 1rem;
 }
 
+.cel-tag-track {
+  position: relative;
+  min-height: 1.1rem;
+  margin-bottom: 0.15rem;
+}
+
+.cel-tag-bar {
+  position: absolute;
+  top: 0;
+  height: 1.1rem;
+  border: 0;
+  border-radius: 0.2rem;
+  padding: 0 0.35rem;
+  font-size: 0.65rem;
+  line-height: 1.1rem;
+  color: #111;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-align: left;
+  cursor: ew-resize;
+}
+
+.cel-tag-bar-0 { background: #7ec8e3; }
+.cel-tag-bar-1 { background: #f0c674; }
+.cel-tag-bar-2 { background: #b5bd68; }
+.cel-tag-bar-3 { background: #cc99cc; }
+.cel-tag-bar-4 { background: #de935f; }
+.cel-tag-bar-5 { background: #8abeb7; }
+
+.cel-grid-frame-label {
+  cursor: pointer;
+  user-select: none;
+}
+
+.cel-grid-frame-label.is-frame-selected {
+  background: rgba(13, 110, 253, 0.18);
+  border-radius: 0.25rem;
+}
+
 .cel-grid-layer-label {
   max-width: 7rem;
 }
@@ -333,7 +373,32 @@ body {
 }
 
 .frame-cell {
+  position: relative;
   border-width: 2px;
+}
+
+.frame-cell.is-empty {
+  opacity: 0.55;
+}
+
+.frame-cell.is-empty .frame-thumb {
+  outline: 1px dashed rgba(255, 255, 255, 0.25);
+  outline-offset: -2px;
+}
+
+.cel-link-badge {
+  position: absolute;
+  right: 0.1rem;
+  bottom: 0.05rem;
+  font-size: 0.65rem;
+  line-height: 1;
+  pointer-events: none;
+  text-shadow: 0 0 2px #000;
+}
+
+.cel-context-menu {
+  min-width: 9rem;
+  padding: 0.25rem 0;
 }
 
 .frame-thumb {

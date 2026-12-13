@@ -47,6 +47,7 @@ function colorPanel(): string {
       ${propRow(text.background, colorEditors("bg", "#ffffff", text.background))}
     `)}
     <div class="d-flex flex-wrap gap-1 my-2">
+      <button type="button" class="btn btn-sm btn-outline-secondary" data-action="swap-colors" title="${text.swapColors}" aria-label="${text.swapColors}">${icon("arrows-left-right")} ${text.swapColors}</button>
       <button type="button" class="btn btn-sm btn-outline-secondary" data-action="palette-add">${text.addColor}</button>
       <button type="button" class="btn btn-sm btn-outline-secondary" data-action="palette-replace">${text.replaceColor}</button>
       <button type="button" class="btn btn-sm btn-outline-secondary" data-action="palette-remove">${text.removeColor}</button>
@@ -156,6 +157,7 @@ function optionsBar(): string {
     ${optionGroup("symmetry", optionSelect("symmetry", text.symmetry, [["off", text.symmetryOff], ["horizontal", text.symmetryH], ["vertical", text.symmetryV], ["both", text.symmetryBoth]]), true)}
     ${optionGroup("tile", optionSelect("tile", text.tile, [["off", text.tileOff], ["x", "X"], ["y", "Y"], ["both", text.symmetryBoth]]), true)}
     ${optionGroup("gradient", optionSelect("gradient", text.gradient, [["linear", text.linear], ["radial", text.radial]]))}
+    ${optionGroup("bucket-fill", optionSelect("bucket-fill", text.bucketFill, [["solid", text.bucketSolid], ["dither", text.bucketDither]]))}
     ${optionGroup("bayer", optionSelect("bayer", text.bayer, [["2", "2×2"], ["4", "4×4"], ["8", "8×8"]]))}
     ${optionGroup("tolerance", `<label class="d-flex align-items-center gap-1 mb-0 text-nowrap">${text.tolerance}<input data-option="flood-tolerance" type="number" min="0" max="255" value="0" class="form-control form-control-sm" style="width:4.5rem" /></label>`)}
     ${optionGroup("select", optionSelect("select-mode", text.selection, [["replace", text.selectReplace], ["add", text.selectAdd], ["subtract", text.selectSubtract], ["intersect", text.selectIntersect]]))}
@@ -196,6 +198,19 @@ function timelineToolbar(): string {
       <input data-action="duration" type="number" min="20" max="5000" step="10" class="form-control form-control-sm" style="width:5.5rem" value="100" />
       ms
     </label>
+    ${actionIcon("copy-cel", "copy-simple", text.copyCel)}
+    ${actionIcon("link-cel", "link", text.linkCel)}
+    ${actionIcon("unlink-cel", "link-break", text.unlinkCel)}
+    <button type="button" class="btn btn-sm btn-outline-secondary icon-btn" data-action="toggle-frame-range" title="${text.selectFrameRange}" aria-label="${text.selectFrameRange}" aria-pressed="false">${icon("selection")}</button>
+    ${actionIcon("add-tag", "tag", text.addTag)}
+    ${actionIcon("onion-preset", "stack", text.onionPreset)}
+    <label class="small text-secondary d-flex align-items-center gap-1 mb-0">${text.onionBefore}
+      <input data-field="onion-before" type="number" min="0" max="8" value="0" class="form-control form-control-sm" style="width:3.5rem" />
+    </label>
+    <label class="small text-secondary d-flex align-items-center gap-1 mb-0">${text.onionAfter}
+      <input data-field="onion-after" type="number" min="0" max="8" value="0" class="form-control form-control-sm" style="width:3.5rem" />
+    </label>
+    <button type="button" class="btn btn-sm btn-outline-secondary icon-btn" data-action="toggle-onion-layer" title="${text.onionCurrentLayer}" aria-label="${text.onionCurrentLayer}" aria-pressed="true">${icon("square")}</button>
     <button type="button" class="btn btn-sm btn-outline-secondary icon-btn" data-action="toggle-frame-edit" title="${text.frameActions}" aria-label="${text.frameActions}" aria-expanded="false">${icon("dots-three")}</button>
     <div class="timeline-more d-flex flex-wrap align-items-center gap-1" hidden>
       ${actionIcon("add-frame", "plus", text.addFrame)}
@@ -205,13 +220,6 @@ function timelineToolbar(): string {
       ${actionIcon("frame-later", "arrow-right", text.moveFrameForward)}
       ${actionIcon("reverse-range", "arrows-left-right", text.reverseRange)}
       ${actionIcon("copy-cels", "clipboard", text.copyCels)}
-      ${actionIcon("add-tag", "tag", text.addTag)}
-      <label class="small text-secondary d-flex align-items-center gap-1 mb-0">${text.onionBefore}
-        <input data-field="onion-before" type="number" min="0" max="8" value="0" class="form-control form-control-sm" style="width:3.5rem" />
-      </label>
-      <label class="small text-secondary d-flex align-items-center gap-1 mb-0">${text.onionAfter}
-        <input data-field="onion-after" type="number" min="0" max="8" value="0" class="form-control form-control-sm" style="width:3.5rem" />
-      </label>
       <label class="small text-secondary d-flex align-items-center gap-1 mb-0">${text.onionOpacity}
         <input data-field="onion-opacity-before" type="number" min="5" max="100" value="28" class="form-control form-control-sm" style="width:3.5rem" title="${text.onionBefore}" />
         <input data-field="onion-opacity-after" type="number" min="5" max="100" value="18" class="form-control form-control-sm" style="width:3.5rem" title="${text.onionAfter}" />
@@ -300,11 +308,11 @@ export function mountShell(root: HTMLElement): void {
       <span id="status-selection" class="text-secondary text-nowrap"></span>
       <span class="ms-auto" id="status-zoom"></span>
     </div>
-    <section class="timeline-desktop timeline-host d-none d-lg-flex flex-column border-top bg-body" aria-label="${text.frames}">
+    <section class="timeline-desktop timeline-host d-none d-lg-flex flex-column border-top bg-body" aria-label="${text.animation}">
       <div class="panel-resize-y" data-resize="timeline" role="separator" aria-orientation="horizontal" aria-label="${text.resizePanel}"></div>
       <div class="d-flex align-items-center gap-1 px-2 pt-1">
         <button type="button" class="btn btn-sm btn-outline-secondary panel-toggle" data-action="toggle-panel" data-panel="timeline" title="${text.minimizePanel}" aria-label="${text.minimizePanel}">${icon("caret-down")}</button>
-        <span class="small text-secondary panel-label">${text.frames}</span>
+        <span class="small text-secondary panel-label">${text.animation}</span>
       </div>
       <div class="timeline-body overflow-auto d-flex flex-column flex-grow-1">
         ${timelineToolbar()}
@@ -315,12 +323,12 @@ export function mountShell(root: HTMLElement): void {
       <div class="d-flex gap-1 px-1 pb-1">
         <button type="button" class="btn btn-sm btn-outline-secondary flex-fill" data-bs-toggle="offcanvas" data-bs-target="#offcanvas-colors">${text.colors}</button>
         <button type="button" class="btn btn-sm btn-outline-secondary flex-fill" data-bs-toggle="offcanvas" data-bs-target="#offcanvas-layers">${text.layers}</button>
-        <button type="button" class="btn btn-sm btn-outline-secondary flex-fill" data-bs-toggle="offcanvas" data-bs-target="#offcanvas-timeline">${text.frames}</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary flex-fill" data-bs-toggle="offcanvas" data-bs-target="#offcanvas-timeline">${text.animation}</button>
       </div>
     </nav>
     ${sheet("offcanvas-colors", text.colors, `${previewPanel()}${colorPanel()}`)}
     ${sheet("offcanvas-layers", text.layers, layerPanel())}
-    ${sheet("offcanvas-timeline", text.frames, `<div class="timeline-host">${timelineToolbar()}</div>`)}
+    ${sheet("offcanvas-timeline", text.animation, `<div class="timeline-host">${timelineToolbar()}</div>`)}
     <div class="modal fade" id="modal-new" tabindex="-1" aria-labelledby="modal-new-label" aria-hidden="true">
       <div class="modal-dialog">
         <form class="modal-content" id="form-new">

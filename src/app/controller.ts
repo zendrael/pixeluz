@@ -87,6 +87,8 @@ export class Controller {
   private hover: { x: number; y: number } | null = null;
   private layoutMotion: (() => void) | null = null;
   private readonly sheetMotions = new Map<HTMLElement, () => void>();
+  private celMenuTimer = 0;
+  private celMenuEl: HTMLElement | null = null;
   private animPreview: {
     frames: Array<{ image: import("../domain/types").ImageBuffer; durationMs: number }>;
     index: number;
@@ -144,6 +146,8 @@ export class Controller {
     for (const stop of this.stops) stop();
     window.clearInterval(this.autosaveTimer);
     window.clearTimeout(this.flashTimer);
+    window.clearTimeout(this.celMenuTimer);
+    this.closeCelMenu();
     this.viewport.dispose();
     for (const session of this.sessions) session.pausePlayback();
     document.body.classList.remove("modal-open");
@@ -157,6 +161,7 @@ export class Controller {
     this.root.addEventListener("pointerdown", (event) => {
       this.onPanelResize(event);
       this.onSheetGrab(event);
+      this.onCelLongPress(event);
     }, { signal });
     this.root.addEventListener("click", (event) => this.onClick(event), { signal });
     this.required("#modal-settings").addEventListener("show.bs.modal", () => {
@@ -255,6 +260,15 @@ export class Controller {
       void this.importLospec(field);
     }, { signal });
     window.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && !typingTarget(event.target)) {
+        if (this.session.celClipboard || this.session.frameSelectionBounds() || this.session.frameRangeMode) {
+          this.session.clearCelClipboard();
+          this.session.clearFrameSelection();
+          this.session.setFrameRangeMode(false);
+          event.preventDefault();
+          return;
+        }
+      }
       if (!typingTarget(event.target) && this.tool.onKey?.(event)) {
         event.preventDefault();
         return;
@@ -282,7 +296,7 @@ export class Controller {
 
   private onClick(event: MouseEvent): void {
     const target = (event.target as HTMLElement | null)?.closest<HTMLElement>(
-      "[data-tool], [data-action], [data-index], [data-frame-index], [data-open], [data-delete], [data-tab], [data-tile]",
+      "[data-tool], [data-action], [data-index], [data-frame-index], [data-frame-header], [data-open], [data-delete], [data-tab], [data-tile]",
     );
     if (!target) return;
     if (target.dataset.tool) {
@@ -303,8 +317,18 @@ export class Controller {
       return;
     }
     if (target.dataset.frameIndex) {
-      this.session.setActiveFrame(Number(target.dataset.frameIndex));
-      if (target.dataset.layerId) this.session.setActiveLayer(target.dataset.layerId);
+      const frameIndex = Number(target.dataset.frameIndex);
+      const layerId = target.dataset.layerId ?? "";
+      const frameId = this.session.doc.frames[frameIndex]?.id;
+      if (this.session.celClipboard && layerId && frameId) {
+        this.session.pasteCelClipboard(layerId, frameId);
+      }
+      this.session.selectFrameIndex(frameIndex, { extend: event.shiftKey });
+      if (layerId) this.session.setActiveLayer(layerId);
+      return;
+    }
+    if (target.dataset.frameHeader !== undefined) {
+      this.session.selectFrameIndex(Number(target.dataset.frameHeader), { extend: event.shiftKey });
       return;
     }
     if (target.dataset.tile) {
@@ -485,6 +509,9 @@ export class Controller {
       case "palette-export":
         this.exportPalette();
         break;
+      case "swap-colors":
+        this.session.swapColors();
+        break;
       case "bg-clear":
         this.session.setBackground({ ...TRANSPARENT });
         break;
@@ -597,9 +624,27 @@ export class Controller {
       case "copy-cels":
         this.session.copyCelsToNext();
         break;
+      case "copy-cel":
+        this.session.armCelCopy();
+        this.flash(text.pasteCelHint);
+        break;
+      case "onion-preset":
+        this.session.toggleOnionPreset();
+        break;
+      case "toggle-onion-layer":
+        this.session.setOnionCurrentLayerOnly(!this.session.onionCurrentLayerOnly);
+        break;
+      case "toggle-frame-range":
+        this.session.setFrameRangeMode(!this.session.frameRangeMode);
+        break;
       case "add-tag":
         this.session.addTag();
         break;
+      case "tag-to-selection": {
+        const tagId = target.dataset.tagId;
+        if (tagId) this.session.applyTagToSelection(tagId);
+        break;
+      }
       case "delete-tag":
         if (target.dataset.tagId) this.session.deleteTag(target.dataset.tagId);
         break;
@@ -682,6 +727,9 @@ export class Controller {
         break;
       case "new":
         Modal.getOrCreateInstance(this.required("#modal-new")).show();
+        break;
+      case "swap-colors":
+        this.session.swapColors();
         break;
       case "copy":
         this.session.copySelection();
@@ -1407,6 +1455,9 @@ export class Controller {
       active: index === this.activeIndex,
     })));
     setPlaying(this.root, this.session.playing);
+    this.syncOnionLayerToggle();
+    this.syncCelCopyArmed();
+    this.syncFrameRangeToggle();
     this.clampPalette();
     renderPalettes(this.hosts(".palette-host"), this.session.doc.palette, this.selectedPalette);
     const activeLayer = this.session.doc.layers.find((layer) => layer.id === this.session.activeLayerId);
@@ -1415,8 +1466,14 @@ export class Controller {
     if (kind === "chrome") return;
     renderLayers(this.hosts(".layers-host"), this.session.doc, this.session.activeLayerId, this.session.collapsedGroups);
     renderSlices(this.hosts(".slices-host"), this.session.doc.slices);
-    renderFrames(this.hosts(".timeline-frames"), this.session.doc, this.session.activeFrameIndex, this.session.activeLayerId);
-    renderTags(this.hosts(".tags-host"), this.session.doc);
+    renderFrames(
+      this.hosts(".timeline-frames"),
+      this.session.doc,
+      this.session.activeFrameIndex,
+      this.session.activeLayerId,
+      this.session.frameSelectionBounds(),
+    );
+    renderTags(this.hosts(".tags-host"), this.session.doc, Boolean(this.session.frameSelectionBounds()));
     setDuration(this.root, this.session.doc.frames[this.session.activeFrameIndex]?.durationMs ?? 100);
   }
 
@@ -1543,6 +1600,7 @@ export class Controller {
     else if (option === "tile") this.pick(value, ["off", "x", "y", "both"] as const, (mode) => this.session.setTile(mode));
     else if (option === "gradient") this.pick(value, ["linear", "radial"] as const, (kind) => this.session.setGradientKind(kind));
     else if (option === "bayer") this.pick(value, ["2", "4", "8"] as const, (size) => this.session.setBayer(Number(size) as BayerSize));
+    else if (option === "bucket-fill") this.pick(value, ["solid", "dither"] as const, (mode) => this.session.setBucketFill(mode));
     else if (option === "select-mode") this.pick(value, ["replace", "add", "subtract", "intersect"] as const, (mode) => this.session.setSelectMode(mode));
   }
 
@@ -1560,6 +1618,7 @@ export class Controller {
     this.syncField("[data-option='tile']", this.session.tile);
     this.syncField("[data-option='gradient']", this.session.gradientKind);
     this.syncField("[data-option='bayer']", String(this.session.bayer));
+    this.syncField("[data-option='bucket-fill']", this.session.bucketFill);
     this.syncField("[data-option='select-mode']", this.session.selectMode);
     this.syncField("[data-option='flood-tolerance']", String(this.session.floodTolerance));
     for (const input of this.root.querySelectorAll<HTMLInputElement>("[data-option='pixel-perfect']")) {
@@ -1674,6 +1733,149 @@ export class Controller {
     if (node) node.className = iconClass(playing ? "pause" : "play");
   }
 
+  private syncOnionLayerToggle(): void {
+    const label = this.session.onionCurrentLayerOnly ? text.onionCurrentLayer : text.onionFullFrame;
+    for (const button of this.root.querySelectorAll<HTMLButtonElement>("[data-action='toggle-onion-layer']")) {
+      button.title = label;
+      button.setAttribute("aria-label", label);
+      button.setAttribute("aria-pressed", this.session.onionCurrentLayerOnly ? "true" : "false");
+      button.classList.toggle("active", this.session.onionCurrentLayerOnly);
+    }
+  }
+
+  private syncCelCopyArmed(): void {
+    const armed = Boolean(this.session.celClipboard);
+    for (const button of this.root.querySelectorAll<HTMLButtonElement>("[data-action='copy-cel']")) {
+      button.classList.toggle("active", armed);
+      button.setAttribute("aria-pressed", armed ? "true" : "false");
+      if (armed) {
+        button.title = text.pasteCelHint;
+        button.setAttribute("aria-label", text.pasteCelHint);
+      } else {
+        button.title = text.copyCel;
+        button.setAttribute("aria-label", text.copyCel);
+      }
+    }
+  }
+
+  private syncFrameRangeToggle(): void {
+    for (const button of this.root.querySelectorAll<HTMLButtonElement>("[data-action='toggle-frame-range']")) {
+      button.classList.toggle("active", this.session.frameRangeMode);
+      button.setAttribute("aria-pressed", this.session.frameRangeMode ? "true" : "false");
+    }
+  }
+
+  private onCelLongPress(event: PointerEvent): void {
+    if (this.onTagBarResize(event)) return;
+    const cell = (event.target as HTMLElement | null)?.closest<HTMLElement>(".frame-cell[data-frame-index]");
+    if (!cell || event.button > 0) return;
+    const startX = event.clientX;
+    const startY = event.clientY;
+    const frameIndex = Number(cell.dataset.frameIndex);
+    const layerId = cell.dataset.layerId ?? "";
+    window.clearTimeout(this.celMenuTimer);
+    const clear = (): void => {
+      window.clearTimeout(this.celMenuTimer);
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", clear);
+      window.removeEventListener("pointercancel", clear);
+    };
+    const move = (ev: PointerEvent): void => {
+      if (Math.hypot(ev.clientX - startX, ev.clientY - startY) > 10) clear();
+    };
+    this.celMenuTimer = window.setTimeout(() => {
+      clear();
+      this.session.setActiveFrame(frameIndex);
+      if (layerId) this.session.setActiveLayer(layerId);
+      this.openCelMenu(cell);
+    }, 400);
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", clear);
+    window.addEventListener("pointercancel", clear);
+  }
+
+  private openCelMenu(anchor: HTMLElement): void {
+    this.closeCelMenu();
+    const menu = document.createElement("div");
+    menu.className = "cel-context-menu dropdown-menu show";
+    menu.setAttribute("role", "menu");
+    menu.innerHTML = `
+      <button type="button" class="dropdown-item" data-action="copy-cel">${text.copyCel}</button>
+      <button type="button" class="dropdown-item" data-action="link-cel">${text.linkCel}</button>
+      <button type="button" class="dropdown-item" data-action="unlink-cel">${text.unlinkCel}</button>`;
+    const rect = anchor.getBoundingClientRect();
+    menu.style.position = "fixed";
+    menu.style.left = `${Math.min(rect.left, window.innerWidth - 160)}px`;
+    menu.style.top = `${Math.min(rect.bottom + 4, window.innerHeight - 120)}px`;
+    menu.style.zIndex = "1080";
+    menu.addEventListener("click", (event) => {
+      const button = (event.target as HTMLElement | null)?.closest<HTMLElement>("[data-action]");
+      if (!button?.dataset.action) return;
+      event.preventDefault();
+      event.stopPropagation();
+      this.onAction(button.dataset.action, button);
+      this.closeCelMenu();
+    });
+    document.body.appendChild(menu);
+    this.celMenuEl = menu;
+    const dismiss = (event: Event): void => {
+      if (menu.contains(event.target as Node)) return;
+      this.closeCelMenu();
+      window.removeEventListener("pointerdown", dismiss, true);
+    };
+    window.setTimeout(() => window.addEventListener("pointerdown", dismiss, true), 0);
+  }
+
+  private closeCelMenu(): void {
+    this.celMenuEl?.remove();
+    this.celMenuEl = null;
+  }
+
+  private onTagBarResize(event: PointerEvent): boolean {
+    const bar = (event.target as HTMLElement | null)?.closest<HTMLButtonElement>(".cel-tag-bar[data-tag-id]");
+    if (!bar || event.button > 0 || event.pointerType === "touch") return false;
+    const tag = this.session.doc.tags.find((item) => item.id === bar.dataset.tagId);
+    if (!tag) return false;
+    const rect = bar.getBoundingClientRect();
+    const edge = 10;
+    const nearLeft = event.clientX - rect.left <= edge;
+    const nearRight = rect.right - event.clientX <= edge;
+    if (!nearLeft && !nearRight) return false;
+    event.preventDefault();
+    event.stopPropagation();
+    const track = bar.parentElement;
+    if (!track) return false;
+    const frameCount = this.session.doc.frames.length;
+    if (frameCount < 1) return false;
+    const which: "from" | "to" = nearLeft ? "from" : "to";
+    let from = tag.from;
+    let to = tag.to;
+    const paint = (): void => {
+      const left = (Math.min(from, to) / frameCount) * 100;
+      const width = ((Math.abs(to - from) + 1) / frameCount) * 100;
+      bar.style.left = `${left}%`;
+      bar.style.width = `${width}%`;
+    };
+    const move = (ev: PointerEvent): void => {
+      const trackRect = track.getBoundingClientRect();
+      const ratio = Math.max(0, Math.min(0.999, (ev.clientX - trackRect.left) / Math.max(1, trackRect.width)));
+      const index = Math.max(0, Math.min(frameCount - 1, Math.floor(ratio * frameCount)));
+      if (which === "from") from = Math.min(index, to);
+      else to = Math.max(index, from);
+      paint();
+    };
+    const end = (): void => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", end);
+      window.removeEventListener("pointercancel", end);
+      this.session.updateTag(tag.id, { from, to });
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", end);
+    window.addEventListener("pointercancel", end);
+    return true;
+  }
+
   private syncAnimPreviewControls(): void {
     if (!this.animPreview) return;
     this.animPreview.speed = Math.max(0.25, Math.min(4, Number(this.required<HTMLInputElement>("#anim-preview-speed").value) || 1));
@@ -1768,7 +1970,8 @@ export class Controller {
     const frameId = this.session.activeFrameId;
     if (!frameId) return;
     for (const canvas of this.root.querySelectorAll<HTMLCanvasElement>("canvas.frame-thumb")) {
-      if (canvas.dataset.frameId === frameId) drawThumb(canvas, this.session.doc, frameId);
+      if (canvas.dataset.frameId !== frameId) continue;
+      drawThumb(canvas, this.session.doc, frameId, canvas.dataset.layerId);
     }
   }
 

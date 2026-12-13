@@ -7,6 +7,39 @@ import { findCel } from "../domain/sprite";
 import { compositeFrame, readPixel } from "./composite";
 
 describe("phase 3", () => {
+  it("composites a single layer when layerId is set", () => {
+    const doc = createSprite(1, 1, "layer-thumb");
+    const frameId = doc.frames[0]!.id;
+    const bottom = findCel(doc, doc.layers[0]!.id, frameId)!;
+    setPixel(bottom.image, 0, 0, { r: 255, g: 0, b: 0, a: 255 });
+    const topId = "top-thumb";
+    doc.layers.push({
+      id: topId,
+      name: "Topo",
+      kind: "image",
+      opacity: 255,
+      blendMode: "normal",
+      visible: true,
+      locked: false,
+      parentId: null,
+    });
+    const top = createImage(1, 1);
+    setPixel(top, 0, 0, { r: 0, g: 0, b: 255, a: 255 });
+    doc.cels.push({ layerId: topId, frameId, image: top, x: 0, y: 0, opacity: 255 });
+    expect(readPixel(compositeFrame(doc, frameId, { layerId: topId }), 0, 0)).toEqual({
+      r: 0,
+      g: 0,
+      b: 255,
+      a: 255,
+    });
+    expect(readPixel(compositeFrame(doc, frameId, { layerId: doc.layers[0]!.id }), 0, 0)).toEqual({
+      r: 255,
+      g: 0,
+      b: 0,
+      a: 255,
+    });
+  });
+
   it("multiplies opaque blue over red into black", () => {
     const doc = createSprite(1, 1, "blend");
     const frameId = doc.frames[0]!.id;

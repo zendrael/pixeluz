@@ -237,6 +237,7 @@ export class CopyCelsCommand implements Command {
           x: source.x,
           y: source.y,
           opacity: source.opacity,
+          ...(source.tiles ? { tiles: [...source.tiles] } : {}),
         });
         continue;
       }
@@ -245,12 +246,71 @@ export class CopyCelsCommand implements Command {
       dest.y = source.y;
       dest.opacity = source.opacity;
       delete dest.linkId;
+      if (source.tiles) dest.tiles = [...source.tiles];
+      else delete dest.tiles;
     }
   }
 
   undo(doc: SpriteDocument): void {
     doc.cels = doc.cels.filter((cel) => cel.frameId !== this.toId);
     for (const cel of this.before) doc.cels.push(cloneCel(cel));
+  }
+}
+
+/** Copy a single layer cel from one frame onto another. */
+export class CopyCelCommand implements Command {
+  readonly label = "Copiar cel";
+  private before: Cel | null = null;
+  private created = false;
+
+  constructor(
+    private readonly layerId: string,
+    private readonly fromFrameId: string,
+    private readonly toFrameId: string,
+  ) {}
+
+  execute(doc: SpriteDocument): void {
+    const source = findCel(doc, this.layerId, this.fromFrameId);
+    if (!source) return;
+    const dest = findCel(doc, this.layerId, this.toFrameId);
+    this.before = dest ? cloneCel(dest) : null;
+    this.created = !dest;
+    if (!dest) {
+      doc.cels.push({
+        layerId: this.layerId,
+        frameId: this.toFrameId,
+        image: cloneImage(source.image),
+        x: source.x,
+        y: source.y,
+        opacity: source.opacity,
+        ...(source.tiles ? { tiles: [...source.tiles] } : {}),
+      });
+      return;
+    }
+    dest.image = cloneImage(source.image);
+    dest.x = source.x;
+    dest.y = source.y;
+    dest.opacity = source.opacity;
+    delete dest.linkId;
+    if (source.tiles) dest.tiles = [...source.tiles];
+    else delete dest.tiles;
+  }
+
+  undo(doc: SpriteDocument): void {
+    if (this.created) {
+      doc.cels = doc.cels.filter((cel) => !(cel.layerId === this.layerId && cel.frameId === this.toFrameId));
+      return;
+    }
+    const dest = findCel(doc, this.layerId, this.toFrameId);
+    if (!dest || !this.before) return;
+    dest.image = cloneImage(this.before.image);
+    dest.x = this.before.x;
+    dest.y = this.before.y;
+    dest.opacity = this.before.opacity;
+    if (this.before.linkId) dest.linkId = this.before.linkId;
+    else delete dest.linkId;
+    if (this.before.tiles) dest.tiles = [...this.before.tiles];
+    else delete dest.tiles;
   }
 }
 

@@ -48,7 +48,7 @@ Os atalhos abaixo são o padrão. Dá para trocá-los na folha de cola.
 | Quadro anterior e próximo | Setas, vírgula e ponto |
 | Reproduzir | Enter, quando não há traço em construção |
 
-Clique com o botão direito pinta com a cor de fundo. Shift endireita a linha, soma à seleção e torna o retângulo e a elipse quadrados. Alt subtrai da seleção e, na ferramenta mover, copia. Shift+Alt faz a interseção. A roda do mouse aproxima do cursor. A grade é o botão da barra, porque G é o balde. O tamanho das células fica em Configurações.
+Clique com o botão direito pinta com a cor de fundo. No celular, troque frente e fundo no painel de cores (ou com X no teclado). Shift endireita a linha, soma à seleção e torna o retângulo e a elipse quadrados. Alt subtrai da seleção e, na ferramenta mover, copia. Shift+Alt faz a interseção. A roda do mouse aproxima do cursor. A grade é o botão da barra, porque G é o balde. O tamanho das células fica em Configurações.
 
 ## Desenvolvimento
 

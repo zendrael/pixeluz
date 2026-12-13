@@ -1,4 +1,4 @@
-import type { BayerSize, BrushShape, GradientKind, InkId, SelectMode, SymmetryMode, TileMode } from "../domain/draw-options";
+import type { BayerSize, BrushShape, BucketFill, GradientKind, InkId, SelectMode, SymmetryMode, TileMode } from "../domain/draw-options";
 import { isPaintable } from "../domain/sprite";
 import type { ImageBuffer, PixelChange, Rgba, SpriteDocument } from "../domain/types";
 
@@ -22,6 +22,7 @@ export interface EditorApi {
   readonly tile: TileMode;
   readonly gradientKind: GradientKind;
   readonly bayer: BayerSize;
+  readonly bucketFill: BucketFill;
   readonly selectMode: SelectMode;
   readonly floodTolerance: number;
   readonly selection: Uint8Array | null;

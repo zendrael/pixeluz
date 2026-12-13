@@ -5,6 +5,7 @@ export type InkId = "simple" | "alpha" | "copy" | "lock-alpha" | "shading";
 export type SymmetryMode = "off" | "horizontal" | "vertical" | "both";
 export type TileMode = "off" | "x" | "y" | "both";
 export type GradientKind = "linear" | "radial";
+export type BucketFill = "solid" | "dither";
 export type BayerSize = 2 | 4 | 8;
 export type SelectMode = "replace" | "add" | "subtract" | "intersect";
 
