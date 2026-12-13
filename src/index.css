@@ -139,8 +139,30 @@
 .mosaic-window-controls .close-button,
 .mosaic-window-controls .replace-button,
 .mosaic-window-controls .expand-button,
+.mosaic-window-controls .split-button,
 .mosaic-window-controls .additional-controls-button {
   background: transparent !important;
+}
+/* Neutral mosaic theme prints Replace/Split/Expand/Close as text; we use icons. */
+.mosaic-pixeluz .mosaic-default-control:before {
+  content: none !important;
+}
+.mosaic-pixeluz .mosaic-icon-control {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  margin: 0 1px;
+  border: 0;
+  border-radius: 0.25rem;
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+.mosaic-pixeluz .mosaic-icon-control:hover {
+  color: var(--foreground);
+  background: var(--accent);
 }
 .mosaic-split .mosaic-split-line {
   box-shadow: 0 0 0 1px var(--border) !important;

@@ -23,6 +23,7 @@ import { LayersPanel } from "@/ui-react/panels/LayersPanel";
 import { PreviewPanel } from "@/ui-react/panels/PreviewPanel";
 import { TimelinePanel } from "@/ui-react/panels/TimelinePanel";
 import { ToolsPanel } from "@/ui-react/panels/ToolsPanel";
+import { MOSAIC_TOOLBAR_CONTROLS } from "@/ui-react/layout/MosaicToolbar";
 
 function toNode(tree: MosaicTree): MosaicNode<PanelId> {
   return tree as MosaicNode<PanelId>;
@@ -55,7 +56,12 @@ export function MosaicDesktop({ value, onChange }: MosaicDesktopProps) {
   const node = useMemo(() => toNode(value), [value]);
 
   const renderTile = useCallback((id: PanelId, path: MosaicPath) => (
-    <MosaicWindow<PanelId> path={path} title={TITLES[id]()} createNode={() => "canvas"}>
+    <MosaicWindow<PanelId>
+      path={path}
+      title={TITLES[id]()}
+      createNode={() => "canvas"}
+      toolbarControls={MOSAIC_TOOLBAR_CONTROLS}
+    >
       {id === "tools" ? <ToolsPanel /> : null}
       {id === "canvas" ? <SpriteCanvas /> : null}
       {id === "preview" ? (
