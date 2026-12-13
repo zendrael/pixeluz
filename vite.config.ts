@@ -1,13 +1,29 @@
 /// <reference types="vitest/config" />
 import path from "node:path";
 import { readFileSync } from "node:fs";
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { VitePWA } from "vite-plugin-pwa";
 
 const base = process.env.GITHUB_PAGES === "true" ? "/pixeluz/" : "/";
 const { version } = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8")) as { version: string };
+
+/** Bust favicon / touch-icon caches when package version changes. */
+function versionedIconUrls(ver: string): Plugin {
+  const query = `?v=${encodeURIComponent(ver)}`;
+  return {
+    name: "pixeluz-versioned-icon-urls",
+    transformIndexHtml(html) {
+      return html.replace(/href="([^"]*(?:favicon\.(?:svg|png)|icons\/icon-192\.png))"/g, (full, url: string) => {
+        if (url.includes("?v=")) return full;
+        return `href="${url}${query}"`;
+      });
+    },
+  };
+}
+
+const iconSrc = (path: string) => `${path}?v=${encodeURIComponent(version)}`;
 
 export default defineConfig({
   base,
@@ -22,6 +38,7 @@ export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
+    versionedIconUrls(version),
     VitePWA({
       registerType: "autoUpdate",
       injectRegister: null,
@@ -37,10 +54,10 @@ export default defineConfig({
         start_url: base,
         scope: base,
         icons: [
-          { src: "icons/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
-          { src: "icons/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
-          { src: "icons/icon-maskable-192.png", sizes: "192x192", type: "image/png", purpose: "maskable" },
-          { src: "icons/icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+          { src: iconSrc("icons/icon-192.png"), sizes: "192x192", type: "image/png", purpose: "any" },
+          { src: iconSrc("icons/icon-512.png"), sizes: "512x512", type: "image/png", purpose: "any" },
+          { src: iconSrc("icons/icon-maskable-192.png"), sizes: "192x192", type: "image/png", purpose: "maskable" },
+          { src: iconSrc("icons/icon-maskable-512.png"), sizes: "512x512", type: "image/png", purpose: "maskable" },
         ],
       },
       workbox: {
