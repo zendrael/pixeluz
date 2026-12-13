@@ -1,3 +1,4 @@
+import { APP_VERSION } from "../app/version";
 import { MAX_SPRITE_SIZE, MIN_SPRITE_SIZE } from "../domain/limits";
 import { fileInputAccept, OPEN_FILE_TYPES, PALETTE_FILE_TYPES } from "../io/files";
 import { icon } from "./icons";
@@ -456,6 +457,7 @@ export function mountShell(root: HTMLElement): void {
                 </section>
               </div>
             </details>
+            <p class="small text-secondary mb-0 mt-1" id="app-version">${text.appName} ${APP_VERSION}</p>
           </div>
           <div class="modal-footer">
             <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">${text.cancel}</button>
