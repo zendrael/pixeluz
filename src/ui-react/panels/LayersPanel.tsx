@@ -59,7 +59,7 @@ export function LayersPanel() {
   };
 
   return (
-    <div className="space-y-2 border-t p-2 text-xs">
+    <div className="space-y-2 p-2 text-xs">
       <div className="flex items-center gap-1">
         <h2 className="me-auto text-sm font-medium">{text.layers}</h2>
         <Tiny title={text.addLayer} onClick={() => workspace.addLayer("image")}><Plus /></Tiny>
@@ -70,7 +70,7 @@ export function LayersPanel() {
         <Tiny title={text.layerUp} onClick={() => workspace.moveLayer(1)}><ArrowUp /></Tiny>
         <Tiny title={text.layerDown} onClick={() => workspace.moveLayer(-1)}><ArrowDown /></Tiny>
       </div>
-      <div className="flex max-h-48 flex-col gap-0.5 overflow-y-auto">
+      <div className="flex max-h-[min(40vh,18rem)] flex-col gap-0.5 overflow-y-auto">
         {visibleLayers.map((layer) => {
           const kind =
             layer.kind === "group"

@@ -32,7 +32,9 @@ import { cn } from "@/lib/utils";
 const PANEL_LABEL: Record<PanelId, () => string> = {
   tools: () => text.tools,
   canvas: () => text.canvasPanel,
-  side: () => text.colors,
+  preview: () => text.preview,
+  colors: () => text.colors,
+  layers: () => text.layers,
   timeline: () => text.animation,
 };
 

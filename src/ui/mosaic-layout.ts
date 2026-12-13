@@ -1,4 +1,4 @@
-export type PanelId = "tools" | "canvas" | "side" | "timeline";
+export type PanelId = "tools" | "canvas" | "preview" | "colors" | "layers" | "timeline";
 
 export type MosaicTree =
   | PanelId
@@ -11,8 +11,9 @@ export type MosaicTree =
 
 const KEY = "pixeluz.mosaic";
 
-const PANEL_IDS: readonly PanelId[] = ["tools", "canvas", "side", "timeline"];
+const PANEL_IDS: readonly PanelId[] = ["tools", "canvas", "preview", "colors", "layers", "timeline"];
 
+/** Default: tools | canvas | (preview/colors/layers stacked) over timeline — same places as before. */
 export const DEFAULT_MOSAIC: MosaicTree = {
   type: "split",
   direction: "column",
@@ -22,7 +23,16 @@ export const DEFAULT_MOSAIC: MosaicTree = {
       type: "split",
       direction: "row",
       splitPercentages: [7, 68, 25],
-      children: ["tools", "canvas", "side"],
+      children: [
+        "tools",
+        "canvas",
+        {
+          type: "split",
+          direction: "column",
+          splitPercentages: [22, 48, 30],
+          children: ["preview", "colors", "layers"],
+        },
+      ],
     },
     "timeline",
   ],
@@ -70,7 +80,14 @@ function cloneDefault(): MosaicTree {
 }
 
 function isPanelId(value: unknown): value is PanelId {
-  return value === "tools" || value === "canvas" || value === "side" || value === "timeline";
+  return (
+    value === "tools" ||
+    value === "canvas" ||
+    value === "preview" ||
+    value === "colors" ||
+    value === "layers" ||
+    value === "timeline"
+  );
 }
 
 function isValidTree(value: unknown): value is MosaicTree {
@@ -87,5 +104,7 @@ function isValidTree(value: unknown): value is MosaicTree {
     if (!node.splitPercentages.every((n) => typeof n === "number" && Number.isFinite(n))) return false;
   }
   const leaves = collectLeaves(value as MosaicTree);
+  // Reject legacy "side" trees and duplicate leaves.
+  if (new Set(leaves).size !== leaves.length) return false;
   return leaves.every(isPanelId);
 }

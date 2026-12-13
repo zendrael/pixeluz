@@ -66,7 +66,7 @@ A seleção mora na sessão, em `src/domain`, e não entra no PNG nem no JSON do
 ## Fase 8 — React / mosaic / shadcn — feito (branch `react-version`)
 
 - Shell React + shadcn/ui (tema escuro) no lugar do Bootstrap
-- Desktop: react-mosaic com tiles Tools, Canvas, Side, Timeline; rearranjo livre; menu Painéis; Reset layout; persistência `pixeluz.mosaic`
+- Desktop: react-mosaic com tiles Tools, Canvas, Preview, Colors, Layers, Timeline (preview/cores/layers empilhados à direita por padrão); rearranjo livre; menu Painéis; Reset layout; persistência `pixeluz.mosaic`
 - Mobile: Sheets shadcn para cores/layers/timeline; uma única instância de canvas
 - `Workspace` substitui o `Controller` Bootstrap; domínio/comandos/ferramentas intactos
 

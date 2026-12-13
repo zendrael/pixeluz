@@ -46,7 +46,7 @@ afterEach(() => {
 });
 
 describe("mosaic layout", () => {
-  it("exposes the default four-tile tree", () => {
+  it("stacks preview, colors and layers on the side by default", () => {
     expect(DEFAULT_MOSAIC).toEqual({
       type: "split",
       direction: "column",
@@ -56,12 +56,28 @@ describe("mosaic layout", () => {
           type: "split",
           direction: "row",
           splitPercentages: [7, 68, 25],
-          children: ["tools", "canvas", "side"],
+          children: [
+            "tools",
+            "canvas",
+            {
+              type: "split",
+              direction: "column",
+              splitPercentages: [22, 48, 30],
+              children: ["preview", "colors", "layers"],
+            },
+          ],
         },
         "timeline",
       ],
     });
-    expect(collectLeaves(DEFAULT_MOSAIC).sort()).toEqual(["canvas", "side", "timeline", "tools"]);
+    expect(collectLeaves(DEFAULT_MOSAIC).sort()).toEqual([
+      "canvas",
+      "colors",
+      "layers",
+      "preview",
+      "timeline",
+      "tools",
+    ]);
     expect(missingPanels(DEFAULT_MOSAIC)).toEqual([]);
   });
 
@@ -70,20 +86,27 @@ describe("mosaic layout", () => {
     expect(readMosaicLayout()).toEqual(DEFAULT_MOSAIC);
   });
 
-  it("falls back to default on invalid JSON", () => {
+  it("falls back to default on invalid or legacy side trees", () => {
     localStorage.setItem("pixeluz.mosaic", "{not-json");
     expect(readMosaicLayout()).toEqual(DEFAULT_MOSAIC);
 
     localStorage.setItem("pixeluz.mosaic", JSON.stringify({ type: "split", direction: "row", children: ["bogus"] }));
     expect(readMosaicLayout()).toEqual(DEFAULT_MOSAIC);
 
-    localStorage.setItem("pixeluz.mosaic", JSON.stringify("unknown-panel"));
+    localStorage.setItem(
+      "pixeluz.mosaic",
+      JSON.stringify({
+        type: "split",
+        direction: "row",
+        children: ["tools", "canvas", "side"],
+      }),
+    );
     expect(readMosaicLayout()).toEqual(DEFAULT_MOSAIC);
   });
 
   it("resets stored layout to default", () => {
     writeMosaicLayout("canvas");
-    expect(missingPanels(readMosaicLayout())).toEqual(["tools", "side", "timeline"]);
+    expect(missingPanels(readMosaicLayout())).toEqual(["tools", "preview", "colors", "layers", "timeline"]);
     expect(resetMosaicLayout()).toEqual(DEFAULT_MOSAIC);
     expect(readMosaicLayout()).toEqual(DEFAULT_MOSAIC);
   });

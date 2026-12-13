@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
 import {
   Mosaic,
   MosaicWindow,
@@ -16,8 +16,11 @@ import {
   type PanelId,
 } from "@/ui/mosaic-layout";
 import { text } from "@/ui/i18n";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { SpriteCanvas } from "@/ui-react/canvas/SpriteCanvas";
-import { SidePanel } from "@/ui-react/panels/SidePanel";
+import { ColorsPanel } from "@/ui-react/panels/ColorsPanel";
+import { LayersPanel } from "@/ui-react/panels/LayersPanel";
+import { PreviewPanel } from "@/ui-react/panels/PreviewPanel";
 import { TimelinePanel } from "@/ui-react/panels/TimelinePanel";
 import { ToolsPanel } from "@/ui-react/panels/ToolsPanel";
 
@@ -33,9 +36,15 @@ function fromNode(node: MosaicNode<PanelId> | null): MosaicTree {
 const TITLES: Record<PanelId, () => string> = {
   tools: () => text.tools,
   canvas: () => text.canvasPanel,
-  side: () => text.colors,
+  preview: () => text.preview,
+  colors: () => text.colors,
+  layers: () => text.layers,
   timeline: () => text.animation,
 };
+
+function PanelBody({ children }: { children: ReactNode }) {
+  return <ScrollArea className="h-full min-h-0">{children}</ScrollArea>;
+}
 
 type MosaicDesktopProps = {
   value: MosaicTree;
@@ -49,7 +58,21 @@ export function MosaicDesktop({ value, onChange }: MosaicDesktopProps) {
     <MosaicWindow<PanelId> path={path} title={TITLES[id]()} createNode={() => "canvas"}>
       {id === "tools" ? <ToolsPanel /> : null}
       {id === "canvas" ? <SpriteCanvas /> : null}
-      {id === "side" ? <SidePanel /> : null}
+      {id === "preview" ? (
+        <PanelBody>
+          <PreviewPanel />
+        </PanelBody>
+      ) : null}
+      {id === "colors" ? (
+        <PanelBody>
+          <ColorsPanel />
+        </PanelBody>
+      ) : null}
+      {id === "layers" ? (
+        <PanelBody>
+          <LayersPanel />
+        </PanelBody>
+      ) : null}
       {id === "timeline" ? <TimelinePanel /> : null}
     </MosaicWindow>
   ), []);
@@ -70,7 +93,7 @@ export function MosaicDesktop({ value, onChange }: MosaicDesktopProps) {
           onChange(tree);
         }}
         renderTile={renderTile}
-        resize={{ minimumPaneSizePercentage: 8 }}
+        resize={{ minimumPaneSizePercentage: 6 }}
       />
     </div>
   );
