@@ -61,7 +61,7 @@ function AppShell({
   }, [workspace.reopen, openDialog]);
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-background text-foreground">
+    <div className="flex h-full max-h-dvh min-h-0 flex-col overflow-hidden bg-background text-foreground">
       <Header
         mosaicValue={desktop ? mosaic.value : null}
         onResetLayout={mosaic.reset}
@@ -69,11 +69,13 @@ function AppShell({
       />
       <DocTabs />
       <OptionsBar />
-      {desktop ? (
-        <MosaicDesktop value={mosaic.value} onChange={mosaic.setValue} />
-      ) : (
-        <MobileShell />
-      )}
+      <div className="relative min-h-0 min-w-0 flex-1">
+        {desktop ? (
+          <MosaicDesktop value={mosaic.value} onChange={mosaic.setValue} />
+        ) : (
+          <MobileShell />
+        )}
+      </div>
       <StatusBar />
       <FilePickers />
       <DialogHost />

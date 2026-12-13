@@ -73,6 +73,7 @@
   body,
   #app {
     height: 100%;
+    max-height: 100dvh;
   }
   body {
     @apply bg-background text-foreground antialiased;
@@ -102,12 +103,24 @@
   overflow: hidden;
 }
 
-/* react-mosaic dark chrome */
+/* react-mosaic dark chrome
+   mosaic-root is a flex-1 sibling of header/tabs/options — never use height:100%
+   here or it fills the whole app and clips the chrome above. */
 .mosaic {
   background: var(--background) !important;
+  height: 100% !important;
+  width: 100% !important;
 }
 .mosaic-root {
-  height: 100%;
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  min-width: 0;
+  height: auto;
+}
+.mosaic-root > .mosaic {
+  position: absolute;
+  inset: 0;
 }
 .mosaic-window,
 .mosaic-preview {

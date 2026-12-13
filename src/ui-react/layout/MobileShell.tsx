@@ -17,8 +17,8 @@ import { text } from "@/ui/i18n";
 
 export function MobileShell() {
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="min-h-0 flex-1">
+    <div className="absolute inset-0 flex min-h-0 flex-col">
+      <div className="relative min-h-0 min-w-0 flex-1">
         <SpriteCanvas />
       </div>
       <nav className="mobile-bar shrink-0 border-t bg-background" aria-label={text.tools}>

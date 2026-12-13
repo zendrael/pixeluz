@@ -55,7 +55,7 @@ export function MosaicDesktop({ value, onChange }: MosaicDesktopProps) {
   ), []);
 
   return (
-    <div className="mosaic-root min-h-0 flex-1">
+    <div className="mosaic-root absolute inset-0">
       <Mosaic<PanelId>
         className="mosaic-blueprint-theme mosaic-pixeluz"
         value={node}
