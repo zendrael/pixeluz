@@ -1,0 +1,67 @@
+import { StrictMode } from "react";
+import { createRoot } from "react-dom/client";
+import "./index.css";
+import { Workspace, type WorkspaceBoot } from "./app/workspace";
+import { EditorSession } from "./app/session";
+import type { LoadedProject } from "./io/project-json";
+import { loadRecovery } from "./storage/db";
+import { applyLocale, readLocale, type Locale } from "./ui/i18n";
+import { watchForUpdate } from "./pwa/register";
+import { App } from "./ui-react/App";
+
+document.documentElement.classList.add("dark");
+
+const rootEl = document.querySelector<HTMLElement>("#app");
+if (!rootEl) throw new Error("Elemento #app ausente");
+
+const reactRoot = createRoot(rootEl);
+
+let current: Workspace | null = null;
+
+function sessionFromProject(project: LoadedProject): EditorSession {
+  const session = new EditorSession(project.sprite);
+  session.foreground = { ...project.foreground };
+  session.background = { ...project.background };
+  session.dirty = false;
+  return session;
+}
+
+function mount(boot?: WorkspaceBoot): void {
+  current?.dispose();
+  current = new Workspace(boot);
+  reactRoot.render(
+    <StrictMode>
+      <App
+        workspace={current}
+        onLocaleChange={(locale: Locale, reopen) => {
+          applyLocale(locale);
+          const taken = current?.handoff();
+          const next: WorkspaceBoot = {};
+          if (taken) {
+            next.sessions = taken.sessions;
+            next.activeIndex = taken.activeIndex;
+            next.toolId = taken.toolId;
+          }
+          if (reopen) next.reopen = reopen;
+          mount(next);
+        }}
+      />
+    </StrictMode>,
+  );
+}
+
+applyLocale(readLocale());
+watchForUpdate(() => current?.persistForUpdate() ?? Promise.resolve());
+void loadRecovery()
+  .then((recovered) => {
+    if (!recovered) {
+      mount();
+      return;
+    }
+    mount({
+      sessions: recovered.projects.map(sessionFromProject),
+      activeIndex: recovered.activeIndex,
+      recovered: true,
+    });
+  })
+  .catch(() => mount());

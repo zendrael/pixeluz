@@ -188,7 +188,12 @@ export function bindingOwner(bindings: Bindings, chord: string, except: BindingI
 
 export function matchShortcut(event: KeyboardEvent, bindings: Bindings = loadBindings()): Shortcut | null {
   if (typingTarget(event.target)) return null;
-  if (typeof document !== "undefined" && document.querySelector(".modal.show")) return null;
+  if (
+    typeof document !== "undefined" &&
+    document.querySelector(".modal.show, [data-slot='dialog-content'], [data-slot='sheet-content']")
+  ) {
+    return null;
+  }
   if (event.key === " ") return { type: "space", down: event.type === "keydown" };
   if (event.type !== "keydown") return null;
   const chord = chordFromEvent(event);
@@ -221,7 +226,7 @@ function toShortcut(id: BindingId): Shortcut {
   return { type: "tool", tool: id };
 }
 
-function typingTarget(target: EventTarget | null): boolean {
+export function typingTarget(target: EventTarget | null): boolean {
   if (typeof HTMLElement === "undefined" || !(target instanceof HTMLElement)) return false;
   const tag = target.tagName;
   return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || tag === "BUTTON" || tag === "A" || target.isContentEditable;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { previewPixels } from "./panels";
+import { previewPixels } from "./preview-draw";
 import { clampPanelLayout, defaultPanelLayout, timelineLimit } from "./panel-layout";
 
 describe("painéis", () => {

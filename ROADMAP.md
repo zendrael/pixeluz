@@ -60,8 +60,15 @@ A seleção mora na sessão, em `src/domain`, e não entra no PNG nem no JSON do
 ## Fase 7 — painéis — feito
 
 - Botões de transformar a seleção só com ícone e tooltip
-- Painel lateral e linha do tempo redimensionáveis e minimizáveis no desktop
+- Painel lateral e linha do tempo redimensionáveis e minimizáveis no desktop (legado Bootstrap)
 - Prévia do quadro acima das cores, também na folha de cores no celular
+
+## Fase 8 — React / mosaic / shadcn — feito (branch `react-version`)
+
+- Shell React + shadcn/ui (tema escuro) no lugar do Bootstrap
+- Desktop: react-mosaic com tiles Tools, Canvas, Side, Timeline; rearranjo livre; menu Painéis; Reset layout; persistência `pixeluz.mosaic`
+- Mobile: Sheets shadcn para cores/layers/timeline; uma única instância de canvas
+- `Workspace` substitui o `Controller` Bootstrap; domínio/comandos/ferramentas intactos
 
 ## Pós-1.0 — melhorias em etapas
 

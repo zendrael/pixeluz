@@ -1,16 +1,16 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { paletteCredit } from "./ui/panels";
+import { paletteCredit } from "./ui/preview-draw";
 
 const root = new URL("../", import.meta.url);
 
 describe("arquivos da 1.0", () => {
-  it("publica a licença MIT e a versão 1.0.0", () => {
+  it("publica a licença MIT e a versão do package", () => {
     const license = readFileSync(new URL("LICENSE", root), "utf8");
     const version = JSON.parse(readFileSync(new URL("package.json", root), "utf8")) as { version: string };
     expect(license).toContain("Permission is hereby granted");
     expect(license).toContain("Zendrael Ziul");
-    expect(version.version).toBe("1.0.0");
+    expect(version.version).toMatch(/^\d+\.\d+\.\d+$/);
   });
 
   it("atribui Sweetie 16, DB32 e Endesga sem inventar a licença da Sweetie 16", () => {

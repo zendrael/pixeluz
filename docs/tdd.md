@@ -4,7 +4,7 @@ Desenho do Pixeluz e as costuras onde um teste observa comportamento. Vocabulár
 
 ## Forma
 
-Vite, TypeScript strict, Bootstrap 5, Vitest. Sem segundo modelo de sprite.
+Vite, TypeScript strict, React, shadcn/ui, react-mosaic (desktop), Vitest. Sem segundo modelo de sprite.
 
 - `src/domain/` tipos, buffers e regras, sem DOM
 - `src/commands/` `Command` e `History`
@@ -13,9 +13,10 @@ Vite, TypeScript strict, Bootstrap 5, Vitest. Sem segundo modelo de sprite.
 - `src/io/` projeto, PNG, GIF, sprite sheet, vídeo e `.aseprite`
 - `src/storage/` IndexedDB
 - `src/input/` atalhos
-- `src/ui/` shell Bootstrap e textos
+- `src/ui/` i18n, dialog, mosaic-layout, option-groups, preview-draw
+- `src/ui-react/` shell React + painéis
 - `src/pwa/` aviso e recarregamento de versão
-- `src/app/` `EditorSession` e `Controller`
+- `src/app/` `EditorSession` e `Workspace`
 
 O que ficou de fora está em `ROADMAP.md`.
 
@@ -23,7 +24,7 @@ O que ficou de fora está em `ROADMAP.md`.
 
 - Mutação de pixel, quadro, camada ou paleta passa por `Command`.
 - A seleção e o resto do estado de vista ficam fora do PNG e do JSON.
-- A arte no canvas continua pixelada. A interface é Bootstrap, não um tema de pixel.
+- A arte no canvas continua pixelada. A interface é React/shadcn, não um tema de pixel.
 - A implementação é original. Não copiar código, assets ou temas do Aseprite ou do LibreSprite, e não decompilar o binário do Aseprite.
 - Limites vividos no código: sprite 1–1920, zoom 1–64, paleta 256, camadas 32, pincel 32, history 200.
 
@@ -43,15 +44,15 @@ Teste na interface pública da costura. Um teste novo numa costura que não est�
 | Zoom | `zoomFromPinch`, `consumeWheelPinch` | um nível por gesto e a folga no limite | evento `wheel` do browser |
 | Caneta | `palmBlocksTouch`, `pointerSamples`, `paintSettings` | toque ignorado com a caneta por perto, amostras do traço, tamanho escalado pela pressão e opacidade da sessão intacta | o hardware da S-Pen |
 | Armazenamento | `saveProject`, `loadProject`, `saveRecovery`, `loadRecovery` | ida e volta do JSON no IndexedDB e recuperação de várias abas | service worker e cota do navegador |
-| Painel | `clampPanelLayout`, `timelineLimit`, `panelSnapTarget`, `optionGroupsFor`, `celGridModel`, `celCellState`, `tagBarModel` | teto, recolhimento, opções da ferramenta ativa, ordem da grade, empty/link do cel e faixas de tag | arraste real |
+| Painel | `readMosaicLayout` / `writeMosaicLayout` / `resetMosaicLayout` / `missingPanels` / `optionGroupsFor` / `celGridModel` / `celCellState` / `tagBarModel` / `clampPanelLayout` / `panelSnapTarget` | árvore mosaic válida, painéis ausentes, opções da ferramenta, grade de cels, layout legado | arraste real do mosaic |
 | Atalho | `matchShortcut` | acorde para ação, inclusive copiar, recortar, colar, selecionar tudo, desfazer seleção, apagar e trocar frente/fundo | foco do input |
 | Ferramenta | `Tool` (`onDown` / `onKey` / `undoStep`) | vértices de polígono/curva e laço poligonal antes do commit | gesto de ponteiro no viewport |
 | Idioma | `preferredLocale` | escolha salva, português e espanhol do navegador, inglês nos demais | `navigator` real |
-| Sessão | `EditorSession` | grade, tile, texto, RotSprite, seleção flutuante (lift/move/stamp), morph da máscara, escala/rotação livres, copiar, recortar, colar, apagar e selecionar tudo (inclusive entre abas), camada travada, onion por camada/`onionStepAlpha`, copiar cel (`celClipboard`), seleção de faixa de quadros/duração em lote, undo | layout Bootstrap |
-| Transformação livre | `scaleSelectionNearest` / `rotateSelectionNearest` / `hitTransformHandleAt` | escala nearest, rotação RotSprite do recorte e hit dos handles em coordenadas do canvas | desenho/gesto Bootstrap no viewport |
+| Sessão | `EditorSession` | grade, tile, texto, RotSprite, seleção flutuante (lift/move/stamp), morph da máscara, escala/rotação livres, copiar, recortar, colar, apagar e selecionar tudo (inclusive entre abas), camada travada, onion por camada/`onionStepAlpha`, copiar cel (`celClipboard`), seleção de faixa de quadros/duração em lote, undo | layout React |
+| Transformação livre | `scaleSelectionNearest` / `rotateSelectionNearest` / `hitTransformHandleAt` | escala nearest, rotação RotSprite do recorte e hit dos handles em coordenadas do canvas | desenho/gesto no viewport |
 | Atualização | `beginUpdate` | aviso, gravação e um único recarregamento | service worker e rede |
-| Diálogo | `askConfirm` / `askAlert` | resolve true/false e fecha; alerta resolve no OK | Bootstrap real no browser |
-| Interface | o app no browser | o fluxo que o usuário vê | lógica já coberta acima |
+| Diálogo | `askConfirm` / `askAlert` | resolve true/false e fecha; alerta resolve no OK | tema shadcn no browser |
+| Interface | o app no browser | o fluxo que o usuário vê (mosaic desktop, sheets mobile) | lógica já coberta acima |
 
 `npm test` roda as costuras automatizadas. Mudança de UI, layout, rota ou dado renderizado também se confirma no browser, no fluxo afetado.
 

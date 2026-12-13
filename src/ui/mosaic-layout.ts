@@ -1,0 +1,91 @@
+export type PanelId = "tools" | "canvas" | "side" | "timeline";
+
+export type MosaicTree =
+  | PanelId
+  | {
+      type: "split";
+      direction: "row" | "column";
+      children: MosaicTree[];
+      splitPercentages?: number[];
+    };
+
+const KEY = "pixeluz.mosaic";
+
+const PANEL_IDS: readonly PanelId[] = ["tools", "canvas", "side", "timeline"];
+
+export const DEFAULT_MOSAIC: MosaicTree = {
+  type: "split",
+  direction: "column",
+  splitPercentages: [78, 22],
+  children: [
+    {
+      type: "split",
+      direction: "row",
+      splitPercentages: [7, 68, 25],
+      children: ["tools", "canvas", "side"],
+    },
+    "timeline",
+  ],
+};
+
+export function collectLeaves(tree: MosaicTree): PanelId[] {
+  if (typeof tree === "string") return [tree];
+  return tree.children.flatMap((child) => collectLeaves(child));
+}
+
+export function missingPanels(tree: MosaicTree): PanelId[] {
+  const present = new Set(collectLeaves(tree));
+  return PANEL_IDS.filter((id) => !present.has(id));
+}
+
+export function readMosaicLayout(): MosaicTree {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (!raw) return cloneDefault();
+    const parsed: unknown = JSON.parse(raw);
+    if (!isValidTree(parsed)) return cloneDefault();
+    return parsed;
+  } catch {
+    return cloneDefault();
+  }
+}
+
+export function writeMosaicLayout(tree: MosaicTree): void {
+  const next = isValidTree(tree) ? tree : cloneDefault();
+  try {
+    localStorage.setItem(KEY, JSON.stringify(next));
+  } catch {
+    /* sem armazenamento */
+  }
+}
+
+export function resetMosaicLayout(): MosaicTree {
+  const layout = cloneDefault();
+  writeMosaicLayout(layout);
+  return layout;
+}
+
+function cloneDefault(): MosaicTree {
+  return structuredClone(DEFAULT_MOSAIC);
+}
+
+function isPanelId(value: unknown): value is PanelId {
+  return value === "tools" || value === "canvas" || value === "side" || value === "timeline";
+}
+
+function isValidTree(value: unknown): value is MosaicTree {
+  if (isPanelId(value)) return true;
+  if (!value || typeof value !== "object") return false;
+  const node = value as Record<string, unknown>;
+  if (node.type !== "split") return false;
+  if (node.direction !== "row" && node.direction !== "column") return false;
+  if (!Array.isArray(node.children) || node.children.length < 2) return false;
+  if (!node.children.every((child) => isValidTree(child))) return false;
+  if (node.splitPercentages !== undefined) {
+    if (!Array.isArray(node.splitPercentages)) return false;
+    if (node.splitPercentages.length !== node.children.length) return false;
+    if (!node.splitPercentages.every((n) => typeof n === "number" && Number.isFinite(n))) return false;
+  }
+  const leaves = collectLeaves(value as MosaicTree);
+  return leaves.every(isPanelId);
+}

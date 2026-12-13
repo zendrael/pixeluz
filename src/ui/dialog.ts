@@ -1,4 +1,3 @@
-import { Modal } from "bootstrap";
 import { text } from "./i18n";
 
 export type ConfirmOptions = {
@@ -138,10 +137,14 @@ function finish(accepted: boolean, hide = true): void {
 }
 
 function defaultModal(element: HTMLElement): ModalControls {
-  const modal = Modal.getOrCreateInstance(element);
   return {
-    show: () => modal.show(),
-    hide: () => modal.hide(),
+    show: () => {
+      element.classList.add("show");
+    },
+    hide: () => {
+      element.classList.remove("show");
+      element.dispatchEvent(new Event("hidden.bs.modal"));
+    },
   };
 }
 
