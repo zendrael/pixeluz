@@ -65,7 +65,7 @@ export function AnimPreviewDialog() {
           <DialogTitle>{text.animPreview}</DialogTitle>
         </DialogHeader>
         <div className="mb-3 flex items-center justify-center bg-[var(--pixeluz-letterbox)] p-4">
-          <canvas ref={canvasRef} className="anim-preview-canvas" style={{ imageRendering: "pixelated" }} />
+          <canvas ref={canvasRef} className="anim-preview-canvas pixel-art" />
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Button

@@ -34,4 +34,4 @@ Termos do editor. No código os identificadores estão em inglês. A interface f
 
 **Composite.** A imagem de um quadro no editor. A camada `reference` entra nesse composite e fica de fora da exportação padrão.
 
-**Zoom.** Inteiro de 1 a 64. O canvas do sprite usa `image-rendering: pixelated`. O restante da interface não.
+**Zoom.** Inteiro de 1 a 64. Superfícies que mostram a arte do sprite (canvas do editor, prévia, thumbs da timeline, prévia de animação) usam `image-rendering: pixelated`. O chrome da interface não.

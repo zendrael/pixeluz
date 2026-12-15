@@ -16,7 +16,7 @@ export function PreviewPanel() {
   return (
     <section className="flex h-full min-h-0 flex-col p-2">
       <div className="preview-frame flex min-h-24 flex-1 items-center justify-center overflow-hidden rounded border bg-[var(--pixeluz-letterbox)]">
-        <canvas ref={canvasRef} className="sprite-preview max-h-full max-w-full" width={32} height={32} aria-label={text.preview} />
+        <canvas ref={canvasRef} className="sprite-preview pixel-art max-h-full max-w-full" width={32} height={32} aria-label={text.preview} />
       </div>
     </section>
   );

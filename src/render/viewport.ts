@@ -1,6 +1,6 @@
 import { MIN_ZOOM, gridCell, gridLines } from "../domain/limits";
 import { palmBlocksTouch, pointerSamples } from "./pen";
-import { consumeWheelPinch, wheelDeltaPixels, zoomFromPinch } from "./zoom-gesture";
+import { consumeWheelPinch, wheelDeltaPixels, wheelPanDelta, zoomFromPinch } from "./zoom-gesture";
 import { sliceKeyAt } from "../domain/slices";
 import { placePixel } from "../domain/symmetry";
 import { cloneImage } from "../domain/image-buffer";
@@ -57,7 +57,7 @@ export class Viewport {
     private readonly onHover: (point: SpritePoint | null) => void,
   ) {
     this.canvas = document.createElement("canvas");
-    this.canvas.className = "sprite-canvas";
+    this.canvas.className = "sprite-canvas pixel-art";
     this.canvas.setAttribute("aria-label", "Editor de sprite");
     host.append(this.canvas);
     const context = this.canvas.getContext("2d");
@@ -405,7 +405,7 @@ export class Viewport {
   private onWheel(event: WheelEvent): void {
     event.preventDefault();
     const point = this.canvasPoint(event.clientX, event.clientY);
-    if (event.ctrlKey) {
+    if (event.ctrlKey || event.metaKey) {
       const consumed = consumeWheelPinch(
         this.wheelPinch,
         wheelDeltaPixels(event.deltaY, event.deltaMode),
@@ -417,8 +417,10 @@ export class Viewport {
       if (consumed.levels !== 0) this.session.zoomBy(point.x, point.y, -consumed.levels);
       return;
     }
+    this.wheelPinch = 0;
     this.zoomSlack = 0;
-    this.session.zoomAt(point.x, point.y, event.deltaY < 0 ? 1 : -1);
+    const pan = wheelPanDelta(event.deltaX, event.deltaY, event.deltaMode, event.shiftKey);
+    this.session.panBy(pan.dx, pan.dy);
   }
 
   private onPointerDown(event: PointerEvent): void {

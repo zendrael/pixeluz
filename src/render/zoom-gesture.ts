@@ -43,3 +43,19 @@ export function wheelDeltaPixels(delta: number, deltaMode: number): number {
   if (deltaMode === 2) return delta * 400;
   return delta;
 }
+
+/** Pan deltas for plain wheel: invert so content follows scroll; Shift maps Y→X for mice. */
+export function wheelPanDelta(
+  deltaX: number,
+  deltaY: number,
+  deltaMode: number,
+  shiftKey: boolean,
+): { dx: number; dy: number } {
+  let x = wheelDeltaPixels(deltaX, deltaMode);
+  let y = wheelDeltaPixels(deltaY, deltaMode);
+  if (shiftKey && x === 0 && y !== 0) {
+    x = y;
+    y = 0;
+  }
+  return { dx: -x || 0, dy: -y || 0 };
+}

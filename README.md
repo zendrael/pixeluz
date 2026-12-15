@@ -1,6 +1,8 @@
 # Pixeluz
 
-Editor de pixel art e animação no navegador. A arte no canvas continua pixelada; a interface é Bootstrap 5, responsiva, e funciona no desktop e no celular. O idioma padrão é inglês; sem escolha salva, o navegador em português usa pt-BR e o em espanhol usa es. O app é um PWA: o shell fica disponível offline depois da instalação. Em toda visita, no navegador ou instalado, o app procura uma versão nova. Se houver, avisa que a página vai recarregar e atualiza.
+**Usar o app:** [zendrael.github.io/pixeluz](https://zendrael.github.io/pixeluz/)
+
+Editor de pixel art e animação no navegador. A arte no canvas continua pixelada; a interface é React + shadcn/ui + Tailwind (tema escuro), com painéis rearranjáveis via react-mosaic no desktop e sheets no celular. O idioma padrão é inglês; sem escolha salva, o navegador em português usa pt-BR e o em espanhol usa es. O app é um PWA: o shell fica disponível offline depois da instalação. Em toda visita, no navegador ou instalado, o app procura uma versão nova. Se houver, avisa que a página vai recarregar e atualiza.
 
 A implementação é original e está sob a licença MIT. O comportamento segue a documentação pública do [Aseprite](https://www.aseprite.org/docs/) e a descrição do [LibreSprite](https://libresprite.github.io/). O código desses projetos não entra aqui. O [REA](https://github.com/morluto/rea) não é usado: a documentação pública já cobre as funções, e decompilar o Aseprite proprietário copiaria código protegido.
 
@@ -22,9 +24,9 @@ A implementação é original e está sob a licença MIT. O comportamento segue 
 - Atalhos configuráveis, com uma folha de cola
 - Gravação automática no IndexedDB e recuperação ao reabrir
 - Paleta inicial Sweetie 16 (GrafxKid). Presets DB32 (DawnBringer, domínio público) e Endesga 32 (Endesga, CC0). Importar uma paleta do Lospec e exportar a paleta em `.hex`
-- Prévia do quadro acima das cores; no desktop, painel lateral e linha do tempo redimensionáveis e minimizáveis
+- Prévia do quadro acima das cores; no desktop, layout mosaic (tools, canvas, preview, cores, layers, timeline) com menu Painéis e Reset layout
 - Vários documentos em abas
-- Layout com barra lateral no desktop e folhas inferiores no celular
+- No celular, sheets (cores, layers, timeline) e barra de ferramentas inferior
 - Toque, pinça para zoom e dois dedos para mover
 
 O que ficou de fora de propósito está em [ROADMAP.md](ROADMAP.md).
@@ -48,7 +50,7 @@ Os atalhos abaixo são o padrão. Dá para trocá-los na folha de cola.
 | Quadro anterior e próximo | Setas, vírgula e ponto |
 | Reproduzir | Enter, quando não há traço em construção |
 
-Clique com o botão direito pinta com a cor de fundo. No celular, troque frente e fundo no painel de cores (ou com X no teclado). Shift endireita a linha, soma à seleção e torna o retângulo e a elipse quadrados. Alt subtrai da seleção e, na ferramenta mover, copia. Shift+Alt faz a interseção. A roda do mouse aproxima do cursor. A grade é o botão da barra, porque G é o balde. O tamanho das células fica em Configurações.
+Clique com o botão direito pinta com a cor de fundo. No celular, troque frente e fundo no painel de cores (ou com X no teclado). Shift endireita a linha, soma à seleção e torna o retângulo e a elipse quadrados. Alt subtrai da seleção e, na ferramenta mover, copia. Shift+Alt faz a interseção. A roda do mouse move o canvas; Ctrl/Cmd+roda aproxima do cursor. A grade é o botão da barra, porque G é o balde. O tamanho das células fica em Configurações.
 
 ## Desenvolvimento
 

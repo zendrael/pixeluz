@@ -364,7 +364,7 @@ export function TimelinePanel() {
                       }}
                     >
                       <canvas
-                        className="frame-thumb h-full w-full"
+                        className="frame-thumb pixel-art h-full w-full"
                         data-frame-id={frameId}
                         data-layer-id={layerId}
                         width={doc.width}
