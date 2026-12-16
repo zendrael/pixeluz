@@ -28,6 +28,7 @@ export function optionGroupsFor(tool: ToolId, hasSelection: boolean): string[] {
   if (tool === "bucket" || tool === "select-wand") groups.push("tolerance");
   if (tool === "bucket") groups.push("bucket-fill", "bayer");
   if (tool === "gradient") groups.push("gradient", "bayer");
+  if (tool === "text") groups.push("text");
   if (SELECT.has(tool)) groups.push("select");
   if (tool === "move" || hasSelection) groups.push("transform");
   return groups;

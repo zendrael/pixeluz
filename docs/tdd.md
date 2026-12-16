@@ -36,11 +36,11 @@ Teste na interface pública da costura. Um teste novo numa costura que não est�
 | --- | --- | --- | --- |
 | Buffer | `getPixel` / `setPixel` | leitura e escrita de um pixel | composite |
 | History | `History` undo/redo | reversão de um `Command` | atalho de teclado |
-| Raster | funções de `src/render/raster.ts` | traço gravado no buffer; flood com tolerância e dither Bayer | evento de ponteiro |
+| Raster | funções de `src/render/raster.ts` e `rasterizeText` | traço gravado no buffer; flood com tolerância e dither Bayer; texto bitmap e TrueType rasterizado | evento de ponteiro e o seletor de fonte |
 | Composite | `compositeFrame` | ordem das camadas, referência, tile e filtro por `layerId` | PNG exportado |
 | Projeto | `serializeProject` / `deserializeProject` | ida e volta do sprite | IndexedDB |
 | Arquivo | leitores e escritores em `src/io/` | bytes de PNG, GIF, JPEG, ASE, paleta, a lista `accept` do seletor e a preparação do vídeo (escala, fundo opaco, tamanho par) | diálogo do sistema e o codec |
-| Paleta | `parsePaletteFile`, `paletteToHex`, `lospecSlug` | `.hex`, `.gpl`, JSON do Lospec | rede |
+| Paleta | `parsePaletteFile`, `paletteToHex`, `lospecSlug`, `PALETTE_PRESETS`, `presetIdFor` | `.hex`, `.gpl`, JSON do Lospec e o catálogo de presets | rede |
 | Zoom | `zoomFromPinch`, `consumeWheelPinch` | um nível por gesto e a folga no limite | evento `wheel` do browser |
 | Caneta | `palmBlocksTouch`, `pointerSamples`, `paintSettings` | toque ignorado com a caneta por perto, amostras do traço, tamanho escalado pela pressão e opacidade da sessão intacta | o hardware da S-Pen |
 | Armazenamento | `saveProject`, `loadProject`, `saveRecovery`, `loadRecovery` | ida e volta do JSON no IndexedDB e recuperação de várias abas | service worker e cota do navegador |

@@ -297,6 +297,11 @@ const ptBR = {
   toolMove: "Mover seleção",
   toolZoom: "Zoom",
   toolHand: "Mão",
+  toolText: "Texto",
+  textFont: "Fonte",
+  textFontBitmap: "Bitmap 3×5",
+  loadFont: "Carregar fonte",
+  antialias: "Anti-alias",
 };
 
 export type Messages = { [K in keyof typeof ptBR]: string };
@@ -576,6 +581,11 @@ const en: Messages = {
   toolMove: "Move selection",
   toolZoom: "Zoom",
   toolHand: "Hand",
+  toolText: "Text",
+  textFont: "Font",
+  textFontBitmap: "Bitmap 3×5",
+  loadFont: "Load font",
+  antialias: "Antialias",
 };
 
 const es: Messages = {
@@ -853,6 +863,11 @@ const es: Messages = {
   toolMove: "Mover selección",
   toolZoom: "Zoom",
   toolHand: "Mano",
+  toolText: "Texto",
+  textFont: "Fuente",
+  textFontBitmap: "Bitmap 3×5",
+  loadFont: "Cargar fuente",
+  antialias: "Suavizado",
 };
 
 const packs: Record<Locale, Messages> = { "pt-BR": ptBR, en, es };

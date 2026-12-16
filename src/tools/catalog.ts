@@ -20,6 +20,7 @@ export const TOOL_META: ToolMeta[] = [
   { id: "contour", icon: "pen-nib", labelKey: "toolContour", key: "k" },
   { id: "polygon", icon: "polygon", labelKey: "toolPolygon", key: "p" },
   { id: "gradient", icon: "gradient", labelKey: "toolGradient", key: "m" },
+  { id: "text", icon: "type", labelKey: "toolText", key: "t" },
   { id: "select-rect", icon: "selection", labelKey: "toolSelectRect", key: "s" },
   { id: "select-ellipse", icon: "circle-dashed", labelKey: "toolSelectEllipse", key: "q" },
   { id: "select-lasso", icon: "lasso", labelKey: "toolSelectLasso", key: "f" },

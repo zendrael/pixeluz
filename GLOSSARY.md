@@ -10,7 +10,7 @@ Termos do editor. No código os identificadores estão em inglês. A interface f
 
 **Cel.** A interseção de uma camada com um quadro: imagem, deslocamento e opacidade. Cels ligados compartilham um `ImageBuffer`.
 
-**Paleta.** Lista de cores do sprite, no máximo 256. A paleta inicial de um sprite novo é Sweetie 16 (GrafxKid). DB32 e Endesga 32 são presets com atribuição. Importar do Lospec e exportar `.hex` trocam a paleta por um `Command`.
+**Paleta.** Lista de cores do sprite, no máximo 256. A paleta inicial de um sprite novo é Sweetie 16 (GrafxKid). DB32 e Endesga 32 são presets com atribuição. 1-bit é o preset de preto e branco. Importar do Lospec e exportar `.hex` trocam a paleta por um `Command`.
 
 **Modo de cor.** `rgba`, `indexed` ou `grayscale`. A conversão quantiza. No modo indexado, trocar uma cor da paleta remapeia os pixels.
 
@@ -24,7 +24,7 @@ Termos do editor. No código os identificadores estão em inglês. A interface f
 
 **Seleção.** Estado de vista na `EditorSession`. Não entra no PNG nem no JSON do projeto. O clipboard da seleção é compartilhado entre abas. A seleção flutuante (`floating`) guarda pixels levantados até o carimbo (Enter, desfazer seleção ou um traço).
 
-**Estado de vista.** Cor de frente e de fundo, zoom, pan, visibilidade da grade, pincel, tinta, simetria, ladrilho, onion skin, atalhos, idioma, seleção e tamanho dos painéis. Fica fora do sprite.
+**Estado de vista.** Cor de frente e de fundo, zoom, pan, visibilidade da grade, pincel, tinta, simetria, ladrilho, onion skin, atalhos, idioma, seleção, rascunho de texto e tamanho dos painéis. Fica fora do sprite.
 
 **Command.** A única forma de mudar pixels, quadros, camadas ou paleta. `execute` aplica, `undo` reverte. A UI não escreve no sprite direto.
 

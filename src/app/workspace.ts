@@ -453,6 +453,43 @@ export class Workspace {
     this.session.insertText(value);
   }
 
+  setTextFont(id: string): void {
+    this.session.setTextFont(id);
+  }
+
+  setTextSize(value: number): void {
+    this.session.setTextSize(value);
+  }
+
+  setTextAntialias(value: boolean): void {
+    this.session.setTextAntialias(value);
+  }
+
+  async loadTextFont(file: File): Promise<void> {
+    const family = `pixeluz-font-${this.session.textFonts.length + 1}`;
+    const face = new FontFace(family, await file.arrayBuffer());
+    await face.load();
+    document.fonts.add(face);
+    this.session.addTextFont(file.name.replace(/\.(ttf|otf)$/i, ""), family);
+  }
+
+  async listSystemFonts(): Promise<void> {
+    const query = (window as Window & { queryLocalFonts?: () => Promise<Array<{ family: string }>> }).queryLocalFonts;
+    if (!query) return;
+    try {
+      const fonts = await query();
+      const seen = new Set(this.session.textFonts.map((font) => font.family));
+      for (const font of fonts) {
+        if (seen.has(font.family)) continue;
+        seen.add(font.family);
+        this.session.textFonts = [...this.session.textFonts, { id: `sys-${font.family}`, name: font.family, family: font.family }];
+      }
+      this.bump();
+    } catch {
+      // Permission denied or unsupported: file load remains available.
+    }
+  }
+
   async browseOpen(): Promise<void> {
     try {
       if (filePickerAvailable()) {

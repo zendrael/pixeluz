@@ -33,5 +33,6 @@ describe("opções da ferramenta", () => {
     expect(optionGroupsFor("move", false)).toEqual(["transform"]);
     expect(optionGroupsFor("pencil", true)).toContain("transform");
     expect(optionGroupsFor("hand", false)).toEqual([]);
+    expect(optionGroupsFor("text", false)).toEqual(["text"]);
   });
 });

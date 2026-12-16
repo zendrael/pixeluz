@@ -40,6 +40,7 @@ import {
   Spline,
   Square,
   Trash2,
+  Type,
   Undo2,
   Wand2,
   X,
@@ -68,6 +69,7 @@ const TOOL_ICONS: Record<ToolId, LucideIcon> = {
   move: Move,
   zoom: ZoomIn,
   hand: Hand,
+  text: Type,
 };
 
 export function toolIcon(id: ToolId): LucideIcon {

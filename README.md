@@ -23,7 +23,7 @@ A implementação é original e está sob a licença MIT. O comportamento segue 
 - Idioma da interface em português brasileiro, inglês ou espanhol
 - Atalhos configuráveis, com uma folha de cola
 - Gravação automática no IndexedDB e recuperação ao reabrir
-- Paleta inicial Sweetie 16 (GrafxKid). Presets DB32 (DawnBringer, domínio público) e Endesga 32 (Endesga, CC0). Importar uma paleta do Lospec e exportar a paleta em `.hex`
+- Paleta inicial Sweetie 16 (GrafxKid). Presets 1-bit (preto e branco), DB32 (DawnBringer, domínio público) e Endesga 32 (Endesga, CC0). Importar uma paleta do Lospec e exportar a paleta em `.hex`
 - Prévia do quadro acima das cores; no desktop, layout mosaic (tools, canvas, preview, cores, layers, timeline) com menu Painéis e Reset layout
 - Vários documentos em abas
 - No celular, sheets (cores, layers, timeline) e barra de ferramentas inferior
@@ -39,7 +39,7 @@ Os atalhos abaixo são o padrão. Dá para trocá-los na folha de cola.
 | --- | --- |
 | Lápis, borracha, conta-gotas, balde | B, E, I, G |
 | Linha, curva, retângulo, elipse | L, C, U, O (Shift+U também abre a elipse) |
-| Contorno, polígono, gradiente | K, P, M |
+| Contorno, polígono, gradiente, texto | K, P, M, T |
 | Seleção retângulo, elipse, laço, polígono, varinha | S, Q, F, Y, W |
 | Mover seleção, zoom, mão | V, Z, H |
 | Fechar curva, polígono ou laço poligonal | Enter ou clique duplo |

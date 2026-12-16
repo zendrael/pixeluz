@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -31,6 +31,11 @@ export function OptionsBar() {
   const groups = new Set(optionGroupsFor(tool.id, hasSelection));
   const [freeRotate, setFreeRotate] = useState(15);
   const [freeScale, setFreeScale] = useState(150);
+  const fontFile = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (tool.id === "text") void workspace.listSystemFonts();
+  }, [tool.id, workspace]);
 
   return (
     <div className="flex h-8 shrink-0 items-center gap-2 overflow-x-auto border-b bg-background px-2 text-xs">
@@ -160,6 +165,49 @@ export function OptionsBar() {
             ["subtract", text.selectSubtract],
             ["intersect", text.selectIntersect],
           ]}
+        />
+      </Group>
+      <Group id="text" active={groups}>
+        <Sel
+          label={text.textFont}
+          value={session.textFontId}
+          onChange={(value) => workspace.setTextFont(value)}
+          options={[
+            ["bitmap", text.textFontBitmap],
+            ...session.textFonts.map((font) => [font.id, font.name] as [string, string]),
+          ]}
+        />
+        <Num
+          label={text.size}
+          value={session.textSize}
+          min={session.textFont.kind === "bitmap" ? 1 : 5}
+          max={session.textFont.kind === "bitmap" ? 8 : 64}
+          onChange={(value) => workspace.setTextSize(value)}
+        />
+        {session.textFont.kind === "truetype" ? (
+          <label className="flex items-center gap-1 whitespace-nowrap">
+            <input
+              type="checkbox"
+              className="size-3.5 accent-primary"
+              checked={session.textAntialias}
+              onChange={(event) => workspace.setTextAntialias(event.target.checked)}
+            />
+            {text.antialias}
+          </label>
+        ) : null}
+        <Button type="button" size="xs" variant="outline" onClick={() => fontFile.current?.click()}>
+          {text.loadFont}
+        </Button>
+        <input
+          ref={fontFile}
+          type="file"
+          accept=".ttf,.otf,font/ttf,font/otf"
+          className="hidden"
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            event.target.value = "";
+            if (file) void workspace.loadTextFont(file);
+          }}
         />
       </Group>
       <Group id="transform" active={groups}>

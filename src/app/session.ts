@@ -41,7 +41,6 @@ import { fitColor } from "../domain/quantize";
 import type { BayerSize, BrushShape, BucketFill, GradientKind, InkId, SelectMode, SymmetryMode, TileMode } from "../domain/draw-options";
 import { DEFAULT_BACKGROUND, DEFAULT_FOREGROUND, createSprite } from "../domain/factory";
 import { createId } from "../domain/ids";
-import { textDots } from "../domain/bitmap-font";
 import { cloneImage, createImage, diffSnapshot, getPixel, setPixel } from "../domain/image-buffer";
 import { MAX_BRUSH_SIZE, MAX_FRAME_MS, MAX_LAYERS, MAX_SPRITE_SIZE, MAX_ZOOM, MIN_FRAME_MS, MIN_SPRITE_SIZE, MIN_ZOOM, gridCell } from "../domain/limits";
 import { onionStepAlpha } from "../domain/onion";
@@ -57,10 +56,11 @@ import {
 } from "../domain/selection";
 import { rotateSelectionNearest, scaleSelectionNearest } from "../domain/free-transform";
 import { editSelection, type SelectionOp } from "../domain/selection-edit";
-import { contentLayers, createCel, findCel, findLayer, paintableLayers } from "../domain/sprite";
+import { contentLayers, createCel, findCel, findLayer, isPaintable, paintableLayers } from "../domain/sprite";
 import { emptyTileGrid, makeTileset, paintTilePoints, rasterizeTiles, tileCel, type TileDrawMode, type TilePixelMode } from "../domain/tiles";
 import type { BlendMode, ColorMode, ImageBuffer, Layer, LayerKind, PixelChange, Rgba, SpriteDocument, Tag } from "../domain/types";
 import { compositeFrame } from "../render/composite";
+import { rasterizeText, type TextFont } from "../render/text-raster";
 import type { EditorApi } from "../tools/tool";
 import type { Command } from "../commands/command";
 import {
@@ -116,6 +116,16 @@ export class EditorSession implements EditorApi {
   tilePixelMode: TilePixelMode = "auto";
   private tileSnapshot: { tiles: Uint8ClampedArray[]; grids: Array<{ layerId: string; frameId: string; tiles: number[] }> } | null = null;
   preview: ImageBuffer | null = null;
+  textFont: TextFont = { kind: "bitmap" };
+  textFontId = "bitmap";
+  textSize = 1;
+  textAntialias = false;
+  textFonts: Array<{ id: string; name: string; family: string }> = [];
+  textOpen = false;
+  textValue = "";
+  textX = 0;
+  textY = 0;
+  textColor: Rgba = { ...DEFAULT_FOREGROUND };
   activeFrameIndex = 0;
   activeLayerId: string;
   private _dirty = false;
@@ -848,33 +858,169 @@ export class EditorSession implements EditorApi {
     this.commitPixels(layer.id, frame.id, changes, false);
   }
 
-  insertText(value: string): void {
+  insertText(value: string, origin?: { x: number; y: number }, color?: Rgba): void {
     const frame = this.doc.frames[this.activeFrameIndex];
     const layer = findLayer(this.doc, this.activeLayerId);
     const cel = frame ? findCel(this.doc, this.activeLayerId, frame.id) : null;
     if (!frame || !layer || !cel || layer.kind === "group" || !value.trim()) return;
     const bounds = this.selection ? maskBounds(this.selection, this.doc.width, this.doc.height) : null;
-    const originX = bounds?.minX ?? 0;
-    const originY = bounds?.minY ?? 0;
-    const dots = textDots(value);
+    const originX = origin?.x ?? bounds?.minX ?? 0;
+    const originY = origin?.y ?? bounds?.minY ?? 0;
+    const paint = color ?? this.foreground;
+    const raster = rasterizeText({
+      text: value,
+      font: this.textFont,
+      size: this.textSize,
+      color: paint,
+      antialias: this.textAntialias,
+    });
+    const clip = (px: number, py: number): boolean => {
+      if (!this.selection) return true;
+      return this.selection[py * this.doc.width + px] === 1;
+    };
     if (layer.kind === "tilemap") {
       this.tilePixelMode = "manual";
       this.tileDrawMode = "pixels";
       const image = createImage(this.doc.width, this.doc.height);
-      for (const [x, y] of dots) setPixel(image, originX + x, originY + y, this.foreground);
+      for (let y = 0; y < raster.height; y += 1) {
+        for (let x = 0; x < raster.width; x += 1) {
+          const pixel = getPixel(raster, x, y);
+          const px = originX + x;
+          const py = originY + y;
+          if (!pixel || pixel.a === 0) continue;
+          if (px < 0 || py < 0 || px >= this.doc.width || py >= this.doc.height) continue;
+          if (!clip(px, py)) continue;
+          setPixel(image, px, py, pixel);
+        }
+      }
       this.stampTileDots(image, 0, 0);
       return;
     }
+    if (!isPaintable(this.doc, layer.id)) return;
     const changes: PixelChange[] = [];
-    for (const [x, y] of dots) {
-      const px = originX + x;
-      const py = originY + y;
-      if (px < 0 || py < 0 || px >= this.doc.width || py >= this.doc.height) continue;
-      const before = getPixel(cel.image, px, py);
-      if (!before || rgbaEqual(before, this.foreground)) continue;
-      changes.push({ x: px, y: py, before, after: { ...this.foreground } });
+    for (let y = 0; y < raster.height; y += 1) {
+      for (let x = 0; x < raster.width; x += 1) {
+        const pixel = getPixel(raster, x, y);
+        const px = originX + x;
+        const py = originY + y;
+        if (!pixel || pixel.a === 0) continue;
+        if (px < 0 || py < 0 || px >= this.doc.width || py >= this.doc.height) continue;
+        if (!clip(px, py)) continue;
+        const before = getPixel(cel.image, px, py);
+        if (!before || rgbaEqual(before, pixel)) continue;
+        changes.push({ x: px, y: py, before, after: { ...pixel } });
+      }
     }
     this.commitPixels(layer.id, frame.id, changes, false);
+  }
+
+  beginText(x: number, y: number, color: Rgba): void {
+    this.textOpen = true;
+    this.textValue = "";
+    this.textX = x;
+    this.textY = y;
+    this.textColor = { ...color };
+    this.refreshTextPreview();
+  }
+
+  setTextValue(value: string): void {
+    if (!this.textOpen) return;
+    this.textValue = value;
+    this.refreshTextPreview();
+  }
+
+  moveText(x: number, y: number): void {
+    if (!this.textOpen) return;
+    this.textX = x;
+    this.textY = y;
+    this.refreshTextPreview();
+  }
+
+  commitText(): void {
+    if (!this.textOpen) return;
+    const value = this.textValue;
+    const origin = { x: this.textX, y: this.textY };
+    const color = this.textColor;
+    this.cancelText();
+    this.insertText(value, origin, color);
+  }
+
+  cancelText(): void {
+    this.textOpen = false;
+    this.textValue = "";
+    this.setPreview(null);
+    this.emit("chrome");
+  }
+
+  setTextFont(id: string): void {
+    if (id === "bitmap") {
+      this.textFont = { kind: "bitmap" };
+      this.textFontId = "bitmap";
+      this.textSize = Math.max(1, Math.min(8, this.textSize));
+    } else {
+      const loaded = this.textFonts.find((font) => font.id === id);
+      if (!loaded) return;
+      this.textFont = { kind: "truetype", family: loaded.family };
+      this.textFontId = loaded.id;
+      this.textSize = Math.max(5, Math.min(64, this.textSize < 5 ? 16 : this.textSize));
+    }
+    this.refreshTextPreview();
+    this.emit("chrome");
+  }
+
+  setTextSize(value: number): void {
+    if (this.textFont.kind === "bitmap") this.textSize = Math.max(1, Math.min(8, Math.round(value)));
+    else this.textSize = Math.max(5, Math.min(64, Math.round(value)));
+    this.refreshTextPreview();
+    this.emit("chrome");
+  }
+
+  setTextAntialias(value: boolean): void {
+    this.textAntialias = value;
+    this.refreshTextPreview();
+    this.emit("chrome");
+  }
+
+  addTextFont(name: string, family: string): void {
+    const id = `font-${this.textFonts.length + 1}`;
+    this.textFonts = [...this.textFonts, { id, name, family }];
+    this.setTextFont(id);
+  }
+
+  private refreshTextPreview(): void {
+    if (!this.textOpen) {
+      this.setPreview(null);
+      return;
+    }
+    const raster = rasterizeText({
+      text: this.textValue || " ",
+      font: this.textFont,
+      size: this.textSize,
+      color: this.textColor,
+      antialias: this.textAntialias,
+    });
+    const overlay = createImage(this.doc.width, this.doc.height);
+    for (let y = 0; y < raster.height; y += 1) {
+      for (let x = 0; x < raster.width; x += 1) {
+        const pixel = getPixel(raster, x, y);
+        const px = this.textX + x;
+        const py = this.textY + y;
+        if (!pixel || pixel.a === 0) continue;
+        if (px < 0 || py < 0 || px >= overlay.width || py >= overlay.height) continue;
+        if (this.selection && this.selection[py * this.doc.width + px] !== 1) continue;
+        setPixel(overlay, px, py, pixel);
+      }
+    }
+    // Caret: a 1px column at the end of the current string.
+    const caretX = this.textX + (this.textValue ? raster.width : 0);
+    const caretH = this.textFont.kind === "bitmap" ? 5 * this.textSize : this.textSize;
+    for (let y = 0; y < caretH; y += 1) {
+      const py = this.textY + y;
+      if (caretX < 0 || py < 0 || caretX >= overlay.width || py >= overlay.height) continue;
+      setPixel(overlay, caretX, py, this.textColor);
+    }
+    this.setPreview(overlay);
+    this.emit("chrome");
   }
 
   addSlice(): void {

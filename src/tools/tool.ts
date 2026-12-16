@@ -47,6 +47,13 @@ export interface EditorApi {
   beginTileStroke(): void;
   replayTileStroke(points: Array<[number, number]>, color: Rgba): void;
   commitTileStroke(): void;
+  readonly textOpen: boolean;
+  readonly textValue: string;
+  beginText(x: number, y: number, color: Rgba): void;
+  setTextValue(value: string): void;
+  moveText(x: number, y: number): void;
+  commitText(): void;
+  cancelText(): void;
 }
 
 export type ToolId =
@@ -68,7 +75,8 @@ export type ToolId =
   | "select-wand"
   | "move"
   | "zoom"
-  | "hand";
+  | "hand"
+  | "text";
 
 export interface ToolContext {
   session: EditorApi;

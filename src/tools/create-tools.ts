@@ -7,6 +7,7 @@ import { PencilTool } from "./pencil";
 import { PlotTool } from "./plot-tool";
 import { SelectTool } from "./select-tool";
 import { ShapeTool } from "./shape-tool";
+import { TextTool } from "./text-tool";
 import type { Tool, ToolId } from "./tool";
 import { HandTool, ZoomTool } from "./view-tools";
 
@@ -23,6 +24,7 @@ export function createTools(): Map<ToolId, Tool> {
     new PlotTool("contour", "contour"),
     new PlotTool("polygon", "polygon"),
     new GradientTool(),
+    new TextTool(),
     new SelectTool("select-rect", "rect"),
     new SelectTool("select-ellipse", "ellipse"),
     new SelectTool("select-lasso", "lasso"),

@@ -114,7 +114,7 @@ export function ColorsPanel() {
             <option value="">{text.paletteCustom}</option>
             {PALETTE_PRESETS.map((preset) => (
               <option key={preset.id} value={preset.id}>
-                {preset.id === "sweetie16" ? "Sweetie 16" : preset.id === "db32" ? "DB32" : "Endesga 32"}
+                {preset.name}
               </option>
             ))}
           </select>

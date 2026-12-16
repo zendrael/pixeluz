@@ -1,8 +1,10 @@
+import { BLACK, WHITE } from "./color";
 import { defaultPalette } from "./factory";
 import type { Rgba } from "./types";
 
 export interface PalettePreset {
-  id: "sweetie16" | "db32" | "endesga32";
+  id: "1bit" | "sweetie16" | "db32" | "endesga32";
+  name: string;
   colors: Rgba[];
 }
 
@@ -21,9 +23,10 @@ const ENDESGA32 = [
 ];
 
 export const PALETTE_PRESETS: PalettePreset[] = [
-  { id: "sweetie16", colors: defaultPalette() },
-  { id: "db32", colors: DB32.map(hexColor) },
-  { id: "endesga32", colors: ENDESGA32.map(hexColor) },
+  { id: "sweetie16", name: "Sweetie 16", colors: defaultPalette() },
+  { id: "db32", name: "DB32", colors: DB32.map(hexColor) },
+  { id: "endesga32", name: "Endesga 32", colors: ENDESGA32.map(hexColor) },
+  { id: "1bit", name: "1-bit", colors: [{ ...BLACK }, { ...WHITE }] },
 ];
 
 export function samePalette(left: Rgba[], right: Rgba[]): boolean {
