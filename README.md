@@ -75,7 +75,7 @@ npm run preview
 
 `npm run build` gera a pasta `dist` para a raiz do host. `npm run preview` serve essa pasta neste computador.
 
-O site de produção é [zendrael.github.io/pixeluz](https://zendrael.github.io/pixeluz/). O workflow de Pages gera o build com `base`, `start_url` e `scope` em `/pixeluz/`.
+O site de produção é [zendrael.github.io/pixeluz](https://zendrael.github.io/pixeluz/). Esse build usa `base`, `start_url` e `scope` em `/pixeluz/` e é copiado para a pasta `pixeluz/` do site.
 
 `npm run smoke`, depois do build, percorre no Chrome criar, pintar, desfazer, recarregar, PNG, a viewport de celular e a página offline.
 
