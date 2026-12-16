@@ -125,6 +125,8 @@ export class EditorSession implements EditorApi {
   textValue = "";
   textX = 0;
   textY = 0;
+  textWidth = 1;
+  textHeight = 5;
   textColor: Rgba = { ...DEFAULT_FOREGROUND };
   activeFrameIndex = 0;
   activeLayerId: string;
@@ -936,6 +938,11 @@ export class EditorSession implements EditorApi {
     this.refreshTextPreview();
   }
 
+  textBox(): { x: number; y: number; width: number; height: number } | null {
+    if (!this.textOpen) return null;
+    return { x: this.textX, y: this.textY, width: this.textWidth, height: this.textHeight };
+  }
+
   commitText(): void {
     if (!this.textOpen) return;
     const value = this.textValue;
@@ -1014,6 +1021,8 @@ export class EditorSession implements EditorApi {
     // Caret: a 1px column at the end of the current string.
     const caretX = this.textX + (this.textValue ? raster.width : 0);
     const caretH = this.textFont.kind === "bitmap" ? 5 * this.textSize : this.textSize;
+    this.textWidth = Math.max(raster.width, (this.textValue ? raster.width : 0) + 1);
+    this.textHeight = Math.max(raster.height, caretH);
     for (let y = 0; y < caretH; y += 1) {
       const py = this.textY + y;
       if (caretX < 0 || py < 0 || caretX >= overlay.width || py >= overlay.height) continue;

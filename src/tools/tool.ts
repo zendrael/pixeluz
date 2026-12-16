@@ -49,6 +49,7 @@ export interface EditorApi {
   commitTileStroke(): void;
   readonly textOpen: boolean;
   readonly textValue: string;
+  textBox(): { x: number; y: number; width: number; height: number } | null;
   beginText(x: number, y: number, color: Rgba): void;
   setTextValue(value: string): void;
   moveText(x: number, y: number): void;
@@ -85,6 +86,7 @@ export interface ToolContext {
   canvasX: number;
   canvasY: number;
   button: number;
+  buttons?: number;
   shift: boolean;
   alt: boolean;
   pressure: number;

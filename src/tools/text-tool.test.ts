@@ -20,6 +20,7 @@ function ctx(session: EditorSession, x: number, y: number, button = 0): ToolCont
     pressure: 1,
     pointerType: "mouse",
     clicks: 1,
+    buttons: button === 0 ? 1 : 2,
   };
 }
 
@@ -64,15 +65,52 @@ describe("ferramenta de texto", () => {
     expect(getPixel(cel.image, 1, 0)?.a ?? 0).toBe(0);
   });
 
-  it("Shift+Enter quebra a linha e o arraste move a origem", () => {
+  it("Shift+Enter quebra a linha", () => {
     const session = new EditorSession(createSprite(24, 24));
     const tool = new TextTool();
     tool.onDown(ctx(session, 1, 1));
+    tool.onUp(ctx(session, 1, 1));
     tool.onKey?.(key("A"));
     expect(tool.onKey?.(key("Enter", true))).toBe(true);
     expect(session.textValue).toBe("A\n");
-    tool.onMove(ctx(session, 4, 3));
-    expect(session.textX).toBe(4);
+  });
+
+  it("só o handle move o rascunho, e soltar encerra o arraste", () => {
+    const session = new EditorSession(createSprite(24, 24));
+    const tool = new TextTool();
+    tool.onDown(ctx(session, 2, 1));
+    tool.onUp(ctx(session, 2, 1));
+    tool.onKey?.(key("A"));
+    const box = session.textBox();
+    if (!box) throw new Error("caixa ausente");
+
+    tool.onDown({ ...ctx(session, 20, 20), canvasX: 200, canvasY: 200 });
+    tool.onMove({ ...ctx(session, 21, 21), canvasX: 208, canvasY: 208 });
+    tool.onUp({ ...ctx(session, 21, 21), canvasX: 208, canvasY: 208 });
+    expect(session.textX).toBe(2);
+    expect(session.textY).toBe(1);
+
+    const zoom = session.zoom;
+    const handleX = box.x * zoom;
+    const handleY = box.y * zoom;
+    tool.onDown({ ...ctx(session, box.x, box.y), canvasX: handleX, canvasY: handleY, buttons: 1 });
+    tool.onMove({
+      ...ctx(session, box.x + 3, box.y + 2),
+      canvasX: handleX + 3 * zoom,
+      canvasY: handleY + 2 * zoom,
+      buttons: 1,
+    });
+    expect(session.textX).toBe(5);
+    expect(session.textY).toBe(3);
+
+    tool.onUp(ctx(session, box.x + 3, box.y + 2));
+    tool.onMove({
+      ...ctx(session, box.x + 8, box.y + 6),
+      canvasX: handleX + 8 * zoom,
+      canvasY: handleY + 6 * zoom,
+      buttons: 0,
+    });
+    expect(session.textX).toBe(5);
     expect(session.textY).toBe(3);
   });
 });

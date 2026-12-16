@@ -238,7 +238,14 @@ export function OptionsBar() {
 }
 
 function Group({ id, active, children }: { id: string; active: Set<string>; children: ReactNode }) {
-  return <div className={cn("flex shrink-0 items-center gap-2", !active.has(id) && "hidden")}>{children}</div>;
+  return (
+    <div
+      data-text-options={id === "text" ? "" : undefined}
+      className={cn("flex shrink-0 items-center gap-2", !active.has(id) && "hidden")}
+    >
+      {children}
+    </div>
+  );
 }
 
 function Num({

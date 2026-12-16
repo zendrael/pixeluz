@@ -49,6 +49,15 @@ describe("carimbo de texto", () => {
     expect(getPixel(cel.image, 2, 1)?.a ?? 0).toBe(0);
   });
 
+  it("a caixa do rascunho cobre o glifo A e o cursor", () => {
+    const session = new EditorSession(createSprite(16, 16));
+    session.beginText(2, 1, black);
+    session.setTextValue("A");
+    expect(session.textBox()).toEqual({ x: 2, y: 1, width: 4, height: 5 });
+    session.cancelText();
+    expect(session.textBox()).toBeNull();
+  });
+
   it("carimba texto numa camada de tiles", () => {
     const session = new EditorSession(createSprite(16, 16));
     session.addLayer("tilemap");

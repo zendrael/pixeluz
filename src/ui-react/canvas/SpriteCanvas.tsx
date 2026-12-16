@@ -42,6 +42,41 @@ export function SpriteCanvas() {
     if (tool.id === "text" && session.textOpen) fieldRef.current?.focus();
   }, [tool.id, session.textOpen, revision]);
 
+  useEffect(() => {
+    if (tool.id !== "text" || !session.textOpen) return;
+    const onPointerDown = (event: PointerEvent) => {
+      const target = event.target;
+      if (!(target instanceof Node)) return;
+      if (hostRef.current?.contains(target)) return;
+      if (target instanceof Element && target.closest("[data-text-options], textarea[aria-label='text']")) return;
+      if (workspace.session.textOpen) workspace.session.commitText();
+    };
+    const onPointerUp = () => {
+      workspace.tool.onUp({
+        session: workspace.session,
+        spriteX: workspace.session.textX,
+        spriteY: workspace.session.textY,
+        canvasX: 0,
+        canvasY: 0,
+        button: 0,
+        buttons: 0,
+        shift: false,
+        alt: false,
+        pressure: 0,
+        pointerType: "mouse",
+        clicks: 1,
+      });
+    };
+    window.addEventListener("pointerdown", onPointerDown, true);
+    window.addEventListener("pointerup", onPointerUp);
+    window.addEventListener("pointercancel", onPointerUp);
+    return () => {
+      window.removeEventListener("pointerdown", onPointerDown, true);
+      window.removeEventListener("pointerup", onPointerUp);
+      window.removeEventListener("pointercancel", onPointerUp);
+    };
+  }, [session.textOpen, tool.id, workspace]);
+
   return (
     <div className="relative h-full w-full min-h-0 min-w-0">
       <div ref={hostRef} className="viewport-host h-full w-full min-h-0 min-w-0" />
@@ -49,14 +84,14 @@ export function SpriteCanvas() {
         <textarea
           ref={fieldRef}
           aria-label="text"
-          className="absolute z-10 h-8 w-40 resize-none opacity-0"
+          className="pointer-events-none absolute z-10 h-8 w-40 resize-none opacity-0"
           style={{
             left: Math.max(0, session.panX + session.textX * session.zoom),
             top: Math.max(0, session.panY + session.textY * session.zoom),
           }}
-          value={session.textValue}
-          onChange={(event) => {
-            workspace.session.setTextValue(event.target.value);
+          defaultValue=""
+          onInput={(event) => {
+            workspace.session.setTextValue(event.currentTarget.value);
           }}
           onKeyDown={(event) => {
             if (event.key === "Enter" && !event.shiftKey) {

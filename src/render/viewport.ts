@@ -6,6 +6,7 @@ import { placePixel } from "../domain/symmetry";
 import { cloneImage } from "../domain/image-buffer";
 import { maskBounds } from "../domain/selection";
 import { hitTransformHandle, transformHandlePoints, type TransformHandle } from "../domain/transform-handles";
+import { textHandlePoints } from "../domain/text-handles";
 import type { ImageBuffer, Rgba } from "../domain/types";
 import type { FloatingSelection } from "../app/selection-clipboard";
 import type { EditorSession } from "../app/session";
@@ -69,6 +70,7 @@ export class Viewport {
     this.canvas.addEventListener("pointermove", (event) => this.onPointerMove(event));
     this.canvas.addEventListener("pointerup", (event) => this.onPointerUp(event));
     this.canvas.addEventListener("pointercancel", (event) => this.onPointerUp(event));
+    this.canvas.addEventListener("lostpointercapture", (event) => this.onPointerUp(event));
     this.canvas.addEventListener("pointerleave", () => this.onHover(null));
     this.canvas.addEventListener("contextmenu", (event) => event.preventDefault());
     this.canvas.addEventListener("wheel", (event) => this.onWheel(event), { passive: false });
@@ -118,6 +120,7 @@ export class Viewport {
     if (this.session.showPixelGrid) this.drawGrid(panX, panY, zoom);
     this.drawSelection(panX, panY, zoom);
     this.drawTransformHandles(panX, panY, zoom);
+    this.drawTextHandles(panX, panY, zoom);
     this.drawSlices(panX, panY, zoom);
   }
 
@@ -391,6 +394,29 @@ export class Viewport {
     this.session.reshapeFromBaseline(this.gesture.baseline, { scalePercent: percent });
   }
 
+  private drawTextHandles(panX: number, panY: number, zoom: number): void {
+    const box = this.session.textBox();
+    if (!box) return;
+    const handles = textHandlePoints(box, panX, panY, zoom);
+    const nw = handles.find((handle) => handle.id === "nw");
+    const se = handles.find((handle) => handle.id === "se");
+    if (!nw || !se) return;
+    this.ctx.save();
+    this.ctx.strokeStyle = "#6ea8fe";
+    this.ctx.lineWidth = 1;
+    this.ctx.setLineDash([4, 3]);
+    this.ctx.strokeRect(nw.x + 0.5, nw.y + 0.5, se.x - nw.x, se.y - nw.y);
+    this.ctx.setLineDash([]);
+    const size = 8;
+    this.ctx.fillStyle = "#ffffff";
+    this.ctx.strokeStyle = "#0d6efd";
+    for (const handle of handles) {
+      this.ctx.fillRect(handle.x - size / 2, handle.y - size / 2, size, size);
+      this.ctx.strokeRect(handle.x - size / 2 + 0.5, handle.y - size / 2 + 0.5, size - 1, size - 1);
+    }
+    this.ctx.restore();
+  }
+
   private drawSlices(panX: number, panY: number, zoom: number): void {
     const doc = this.session.doc;
     this.ctx.strokeStyle = "#ffc107";
@@ -564,6 +590,7 @@ export class Viewport {
       spriteX: Math.floor((point.x - this.session.panX) / zoom),
       spriteY: Math.floor((point.y - this.session.panY) / zoom),
       button: event.button,
+      buttons: event.buttons,
       shift: event.shiftKey,
       alt: event.altKey,
       pressure: event.pressure,
