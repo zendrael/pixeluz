@@ -97,8 +97,8 @@ export async function saveRecovery(
     updatedAt: Date.now(),
     activeIndex,
     projects: projects.map((project) => serializeProject(project)),
-    views,
   };
+  if (views) row.views = views;
   await db.put("recovery", row, "workspace");
 }
 
@@ -110,11 +110,16 @@ export async function loadRecovery(): Promise<{
   const db = await database();
   const row = await db.get("recovery", "workspace");
   if (!row || row.projects.length === 0) return null;
-  return {
+  const loaded: {
+    projects: LoadedProject[];
+    activeIndex: number;
+    views?: RecoveryView[];
+  } = {
     activeIndex: Math.max(0, Math.min(row.activeIndex, row.projects.length - 1)),
     projects: row.projects.map((json) => deserializeProject(json)),
-    views: row.views,
   };
+  if (row.views) loaded.views = row.views;
+  return loaded;
 }
 
 /** Closes the cached connection and deletes the database. Only for tests. */
