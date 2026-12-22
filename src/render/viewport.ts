@@ -4,10 +4,11 @@ import { consumeWheelPinch, wheelDeltaPixels, wheelPanDelta, zoomFromPinch } fro
 import { sliceKeyAt } from "../domain/slices";
 import { placePixel } from "../domain/symmetry";
 import { cloneImage } from "../domain/image-buffer";
+import { tintOnionImage } from "./composite";
 import { maskBounds } from "../domain/selection";
 import { hitTransformHandle, transformHandlePoints, type TransformHandle } from "../domain/transform-handles";
 import { textHandlePoints } from "../domain/text-handles";
-import type { ImageBuffer, Rgba } from "../domain/types";
+import type { ImageBuffer } from "../domain/types";
 import type { FloatingSelection } from "../app/selection-clipboard";
 import type { EditorSession } from "../app/session";
 import type { Tool, ToolContext } from "../tools/tool";
@@ -237,7 +238,7 @@ export class Viewport {
 
   private drawOnion(x: number, y: number, destW: number, destH: number): void {
     for (const layer of this.session.onionLayers()) {
-      this.paintBuffer(this.onionCanvas, tintBuffer(layer.image, layer.tint));
+      this.paintBuffer(this.onionCanvas, tintOnionImage(layer.image, layer.tint));
       this.ctx.save();
       this.ctx.globalAlpha = layer.alpha;
       this.ctx.imageSmoothingEnabled = false;
@@ -627,14 +628,3 @@ export class Viewport {
   }
 }
 
-function tintBuffer(image: ImageBuffer, tint: Rgba): ImageBuffer {
-  const data = new Uint8ClampedArray(image.data);
-  for (let index = 0; index < data.length; index += 4) {
-    const alpha = data[index + 3] ?? 0;
-    if (alpha === 0) continue;
-    data[index] = Math.round(((data[index] ?? 0) * tint.r) / 255);
-    data[index + 1] = Math.round(((data[index + 1] ?? 0) * tint.g) / 255);
-    data[index + 2] = Math.round(((data[index + 2] ?? 0) * tint.b) / 255);
-  }
-  return { width: image.width, height: image.height, data };
-}

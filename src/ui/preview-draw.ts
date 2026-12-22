@@ -23,12 +23,46 @@ export function drawPreview(canvas: HTMLCanvasElement, image: ImageBuffer, overl
   const context = canvas.getContext("2d");
   if (!context) return;
   const pixels = overlay ? blendOver(image, overlay) : image.data;
-  context.putImageData(new ImageData(new Uint8ClampedArray(pixels), image.width, image.height), 0, 0);
+  context.putImageData(new ImageData(overChecker(canvas, pixels, image.width, image.height), image.width, image.height), 0, 0);
   const frame = canvas.parentElement;
   if (!frame || frame.clientWidth < 2 || frame.clientHeight < 2) return;
   const box = previewPixels(image.width, image.height, frame.clientWidth, frame.clientHeight);
   canvas.style.width = `${box.width}px`;
   canvas.style.height = `${box.height}px`;
+}
+
+function overChecker(
+  canvas: HTMLCanvasElement,
+  pixels: Uint8ClampedArray,
+  width: number,
+  height: number,
+): Uint8ClampedArray {
+  const style = getComputedStyle(canvas);
+  const a = parseHex(style.getPropertyValue("--pixeluz-checker-a").trim() || "#c8c8c8");
+  const b = parseHex(style.getPropertyValue("--pixeluz-checker-b").trim() || "#ffffff");
+  const out = new Uint8ClampedArray(pixels.length);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const index = (y * width + x) * 4;
+      const checker = (x + y) % 2 === 0 ? a : b;
+      const alpha = (pixels[index + 3] ?? 0) / 255;
+      out[index] = Math.round((pixels[index] ?? 0) * alpha + checker.r * (1 - alpha));
+      out[index + 1] = Math.round((pixels[index + 1] ?? 0) * alpha + checker.g * (1 - alpha));
+      out[index + 2] = Math.round((pixels[index + 2] ?? 0) * alpha + checker.b * (1 - alpha));
+      out[index + 3] = 255;
+    }
+  }
+  return out;
+}
+
+function parseHex(value: string): { r: number; g: number; b: number } {
+  const hex = value.startsWith("#") ? value.slice(1) : "";
+  if (hex.length !== 6) return { r: 200, g: 200, b: 200 };
+  return {
+    r: Number.parseInt(hex.slice(0, 2), 16),
+    g: Number.parseInt(hex.slice(2, 4), 16),
+    b: Number.parseInt(hex.slice(4, 6), 16),
+  };
 }
 
 function blendOver(base: ImageBuffer, overlay: ImageBuffer): Uint8ClampedArray {

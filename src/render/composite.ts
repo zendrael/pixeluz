@@ -8,6 +8,8 @@ export interface CompositeOptions {
   references?: boolean;
   /** When set, only this layer contributes (still respects visibility / reference rules). */
   layerId?: string;
+  /** When set, only these layers contribute (still respects visibility / reference rules). */
+  layerIds?: readonly string[];
 }
 
 function blendPixel(
@@ -71,6 +73,7 @@ export function compositeFrame(doc: SpriteDocument, frameId: string, options: Co
   const out = createImage(doc.width, doc.height);
   for (const layer of doc.layers) {
     if (options.layerId && layer.id !== options.layerId) continue;
+    if (options.layerIds && !options.layerIds.includes(layer.id)) continue;
     if (!layerContributes(doc, layer, options.references === true)) continue;
     const cel = doc.cels.find((item) => item.layerId === layer.id && item.frameId === frameId);
     if (!cel || cel.opacity <= 0) continue;
@@ -111,6 +114,48 @@ function stackOpacity(doc: SpriteDocument, layer: Layer): number {
     current = current.parentId ? findLayer(doc, current.parentId) : undefined;
   }
   return value;
+}
+
+export type OnionLayer = { image: ImageBuffer; alpha: number; tint: Rgba };
+
+/** Editor view: onion ghosts under the current frame. Export stays `compositeFrame`. */
+export function compositeOnionView(current: ImageBuffer, onions: readonly OnionLayer[]): ImageBuffer {
+  const out = createImage(current.width, current.height);
+  for (const onion of onions) {
+    blitOnion(out, tintOnionImage(onion.image, onion.tint), onion.alpha);
+  }
+  blitOnion(out, current, 1);
+  return out;
+}
+
+export function tintOnionImage(image: ImageBuffer, tint: Rgba): ImageBuffer {
+  const data = new Uint8ClampedArray(image.data);
+  const mix = 0.2;
+  for (let index = 0; index < data.length; index += 4) {
+    const alpha = data[index + 3] ?? 0;
+    if (alpha === 0) continue;
+    data[index] = Math.round((data[index] ?? 0) * (1 - mix) + tint.r * mix);
+    data[index + 1] = Math.round((data[index + 1] ?? 0) * (1 - mix) + tint.g * mix);
+    data[index + 2] = Math.round((data[index + 2] ?? 0) * (1 - mix) + tint.b * mix);
+  }
+  return { width: image.width, height: image.height, data };
+}
+
+function blitOnion(dst: ImageBuffer, src: ImageBuffer, alpha: number): void {
+  if (src.width !== dst.width || src.height !== dst.height) return;
+  const cover = Math.max(0, Math.min(1, alpha));
+  for (let index = 0; index < dst.data.length; index += 4) {
+    const srcA = ((src.data[index + 3] ?? 0) / 255) * cover;
+    if (srcA <= 0) continue;
+    const dstA = (dst.data[index + 3] ?? 0) / 255;
+    const outA = srcA + dstA * (1 - srcA);
+    if (outA <= 0) continue;
+    const inv = (1 - srcA) * dstA;
+    dst.data[index] = Math.round(((src.data[index] ?? 0) * srcA + (dst.data[index] ?? 0) * inv) / outA);
+    dst.data[index + 1] = Math.round(((src.data[index + 1] ?? 0) * srcA + (dst.data[index + 1] ?? 0) * inv) / outA);
+    dst.data[index + 2] = Math.round(((src.data[index + 2] ?? 0) * srcA + (dst.data[index + 2] ?? 0) * inv) / outA);
+    dst.data[index + 3] = Math.round(outA * 255);
+  }
 }
 
 export function readPixel(image: ImageBuffer, x: number, y: number): Rgba | null {

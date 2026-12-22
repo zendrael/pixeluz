@@ -23,7 +23,7 @@ import { useWorkspace } from "@/ui-react/workspace-context";
 import { cn } from "@/lib/utils";
 
 export function LayersPanel() {
-  const { workspace, session } = useWorkspace();
+  const { workspace, session, revision } = useWorkspace();
   const doc = session.doc;
   const active = findLayer(doc, session.activeLayerId);
   const cel = findCel(doc, session.activeLayerId, session.activeFrameId);
@@ -43,7 +43,7 @@ export function LayersPanel() {
       }
     }
     return [...doc.layers].reverse().filter((layer) => !hidden.has(layer.id));
-  }, [doc.layers, session.collapsedGroups]);
+  }, [doc.layers, session.collapsedGroups, revision]);
 
   const depthOf = (layerId: string): number => {
     const layer = doc.layers.find((item) => item.id === layerId);

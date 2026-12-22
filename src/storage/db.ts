@@ -14,10 +14,19 @@ interface ProjectRow {
   json: string;
 }
 
+export type RecoveryView = {
+  frameIndex: number;
+  layerId: string;
+  onionBefore: number;
+  onionAfter: number;
+  onionCurrentLayerOnly: boolean;
+};
+
 interface RecoveryRow {
   updatedAt: number;
   activeIndex: number;
   projects: string[];
+  views?: RecoveryView[];
 }
 
 interface PixeluzDb extends DBSchema {
@@ -78,23 +87,33 @@ export async function deleteProject(id: string): Promise<void> {
   await db.delete("projects", id);
 }
 
-export async function saveRecovery(projects: LoadedProject[], activeIndex: number): Promise<void> {
+export async function saveRecovery(
+  projects: LoadedProject[],
+  activeIndex: number,
+  views?: RecoveryView[],
+): Promise<void> {
   const db = await database();
   const row: RecoveryRow = {
     updatedAt: Date.now(),
     activeIndex,
     projects: projects.map((project) => serializeProject(project)),
+    views,
   };
   await db.put("recovery", row, "workspace");
 }
 
-export async function loadRecovery(): Promise<{ projects: LoadedProject[]; activeIndex: number } | null> {
+export async function loadRecovery(): Promise<{
+  projects: LoadedProject[];
+  activeIndex: number;
+  views?: RecoveryView[];
+} | null> {
   const db = await database();
   const row = await db.get("recovery", "workspace");
   if (!row || row.projects.length === 0) return null;
   return {
     activeIndex: Math.max(0, Math.min(row.activeIndex, row.projects.length - 1)),
     projects: row.projects.map((json) => deserializeProject(json)),
+    views: row.views,
   };
 }
 

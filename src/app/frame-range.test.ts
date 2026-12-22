@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createSprite } from "../domain/factory";
+import { getPixel, setPixel } from "../domain/image-buffer";
+import { findCel } from "../domain/sprite";
 import { EditorSession } from "./session";
 
 describe("frame range selection", () => {
@@ -24,5 +26,33 @@ describe("frame range selection", () => {
     session.selectFrameIndex(2, { extend: true });
     session.addTag();
     expect(session.doc.tags[0]).toMatchObject({ from: 1, to: 2 });
+  });
+});
+
+describe("add frame", () => {
+  it("adds a blank frame when empty is true and copies pixels when empty is false", () => {
+    const doc = createSprite(2, 2, "frames");
+    const session = new EditorSession(doc);
+    const cel = findCel(doc, doc.layers[0]!.id, doc.frames[0]!.id)!;
+    setPixel(cel.image, 0, 0, { r: 0, g: 0, b: 0, a: 255 });
+
+    session.addFrame(true);
+    expect(doc.frames).toHaveLength(2);
+    expect(getPixel(findCel(doc, doc.layers[0]!.id, doc.frames[1]!.id)!.image, 0, 0)).toEqual({
+      r: 0,
+      g: 0,
+      b: 0,
+      a: 0,
+    });
+
+    session.setActiveFrame(0);
+    session.addFrame(false);
+    expect(doc.frames).toHaveLength(3);
+    expect(getPixel(findCel(doc, doc.layers[0]!.id, doc.frames[1]!.id)!.image, 0, 0)).toEqual({
+      r: 0,
+      g: 0,
+      b: 0,
+      a: 255,
+    });
   });
 });

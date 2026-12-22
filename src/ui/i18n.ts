@@ -24,6 +24,7 @@ const BLEND_IDS = [
 
 const ptBR = {
   appName: "Pixeluz",
+  menu: "Menu",
   newSprite: "Novo",
   open: "Abrir",
   save: "Salvar",
@@ -308,6 +309,7 @@ export type Messages = { [K in keyof typeof ptBR]: string };
 
 const en: Messages = {
   appName: "Pixeluz",
+  menu: "Menu",
   newSprite: "New",
   open: "Open",
   save: "Save",
@@ -590,6 +592,7 @@ const en: Messages = {
 
 const es: Messages = {
   appName: "Pixeluz",
+  menu: "Menú",
   newSprite: "Nuevo",
   open: "Abrir",
   save: "Guardar",

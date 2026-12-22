@@ -37,18 +37,18 @@ Teste na interface pública da costura. Um teste novo numa costura que não est�
 | Buffer | `getPixel` / `setPixel` | leitura e escrita de um pixel | composite |
 | History | `History` undo/redo | reversão de um `Command` | atalho de teclado |
 | Raster | funções de `src/render/raster.ts` e `rasterizeText` | traço gravado no buffer; flood com tolerância e dither Bayer; texto bitmap e TrueType rasterizado | evento de ponteiro e o seletor de fonte |
-| Composite | `compositeFrame` | ordem das camadas, referência, tile e filtro por `layerId` | PNG exportado |
+| Composite | `compositeFrame` / `compositeOnionView` | ordem das camadas, referência, tile, filtro por `layerId`/`layerIds` e o desenho anterior visível com onion num quadro vazio | PNG exportado |
 | Projeto | `serializeProject` / `deserializeProject` | ida e volta do sprite | IndexedDB |
 | Arquivo | leitores e escritores em `src/io/` | bytes de PNG, GIF, JPEG, ASE, paleta, a lista `accept` do seletor e a preparação do vídeo (escala, fundo opaco, tamanho par) | diálogo do sistema e o codec |
 | Paleta | `parsePaletteFile`, `paletteToHex`, `lospecSlug`, `PALETTE_PRESETS`, `presetIdFor` | `.hex`, `.gpl`, JSON do Lospec e o catálogo de presets | rede |
 | Zoom | `zoomFromPinch`, `consumeWheelPinch` | um nível por gesto e a folga no limite | evento `wheel` do browser |
 | Caneta | `palmBlocksTouch`, `pointerSamples`, `paintSettings` | toque ignorado com a caneta por perto, amostras do traço, tamanho escalado pela pressão e opacidade da sessão intacta | o hardware da S-Pen |
-| Armazenamento | `saveProject`, `loadProject`, `saveRecovery`, `loadRecovery` | ida e volta do JSON no IndexedDB e recuperação de várias abas | service worker e cota do navegador |
+| Armazenamento | `saveProject`, `loadProject`, `saveRecovery`, `loadRecovery` | ida e volta do JSON no IndexedDB, recuperação de várias abas e do quadro ativo com onion | service worker e cota do navegador |
 | Painel | `readMosaicLayout` / `writeMosaicLayout` / `resetMosaicLayout` / `missingPanels` / `optionGroupsFor` / `celGridModel` / `celCellState` / `tagBarModel` / `clampPanelLayout` / `panelSnapTarget` | árvore mosaic válida, painéis ausentes, opções da ferramenta, grade de cels, layout legado | arraste real do mosaic |
 | Atalho | `matchShortcut` | acorde para ação, inclusive copiar, recortar, colar, selecionar tudo, desfazer seleção, apagar e trocar frente/fundo | foco do input |
 | Ferramenta | `Tool` (`onDown` / `onKey` / `undoStep`) | vértices de polígono/curva e laço poligonal antes do commit | gesto de ponteiro no viewport |
 | Idioma | `preferredLocale` | escolha salva, português e espanhol do navegador, inglês nos demais | `navigator` real |
-| Sessão | `EditorSession` | grade, tile, texto, RotSprite, seleção flutuante (lift/move/stamp), morph da máscara, escala/rotação livres, copiar, recortar, colar, apagar e selecionar tudo (inclusive entre abas), camada travada, onion por camada/`onionStepAlpha`, copiar cel (`celClipboard`), seleção de faixa de quadros/duração em lote, undo | layout React |
+| Sessão | `EditorSession` | grade, tile, texto, RotSprite, seleção flutuante (lift/move/stamp), morph da máscara, escala/rotação livres, copiar, recortar, colar, apagar e selecionar tudo (inclusive entre abas), camada travada, onion por camada/`onionStepAlpha`, onion do quadro anterior num quadro vazio, onion do quadro anterior com camada ou grupo ativo vazio, copiar cel (`celClipboard`), seleção de faixa de quadros/duração em lote, quadro vazio e quadro duplicado, undo | layout React |
 | Transformação livre | `scaleSelectionNearest` / `rotateSelectionNearest` / `hitTransformHandleAt` | escala nearest, rotação RotSprite do recorte e hit dos handles em coordenadas do canvas | desenho/gesto no viewport |
 | Atualização | `beginUpdate` | aviso, gravação e um único recarregamento | service worker e rede |
 | Diálogo | `askConfirm` / `askAlert` | resolve true/false e fecha; alerta resolve no OK | tema shadcn no browser |

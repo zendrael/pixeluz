@@ -14,7 +14,7 @@ import { zipStored } from "../io/zip";
 import type { FilterKind, FilterOptions } from "../domain/filters";
 import { fetchLospecPalette, lospecSlug, paletteToHex, parsePaletteFile, type PaletteFile } from "../io/palette-exchange";
 import { deserializeProject, serializeProject } from "../io/project-json";
-import { deleteProject, listProjects, loadProject, saveProject, saveRecovery, type ProjectSummary } from "../storage/db";
+import { deleteProject, listProjects, loadProject, saveProject, saveRecovery, type ProjectSummary, type RecoveryView } from "../storage/db";
 import {
   bindingOwner,
   chordFromEvent,
@@ -307,7 +307,7 @@ export class Workspace {
     try {
       await saveProject(projectOf(this.session));
       this.session.markClean();
-      await saveRecovery(this.sessions.map((session) => projectOf(session)), this.activeIndex);
+      await saveRecovery(this.sessions.map((session) => projectOf(session)), this.activeIndex, this.recoveryViews());
       this.flash(text.saved);
     } catch (error) {
       this.flash(error instanceof Error ? error.message : text.saveFailed, "danger");
@@ -865,8 +865,8 @@ export class Workspace {
     else this.session.togglePlayback();
   }
 
-  addFrame(duplicate: boolean): void {
-    this.session.addFrame(duplicate);
+  addFrame(empty: boolean): void {
+    this.session.addFrame(empty);
   }
 
   deleteActiveFrame(): void {
@@ -1033,21 +1033,30 @@ export class Workspace {
 
   async autosave(): Promise<void> {
     const dirty = this.sessions.filter((session) => session.dirty);
-    if (dirty.length === 0) return;
     try {
       for (const session of dirty) {
         await saveProject(projectOf(session));
         session.markClean();
       }
-      await saveRecovery(this.sessions.map((session) => projectOf(session)), this.activeIndex);
+      await saveRecovery(this.sessions.map((session) => projectOf(session)), this.activeIndex, this.recoveryViews());
     } catch {
       /* o próximo ciclo tenta de novo */
     }
   }
 
+  private recoveryViews(): RecoveryView[] {
+    return this.sessions.map((session) => ({
+      frameIndex: session.activeFrameIndex,
+      layerId: session.activeLayerId,
+      onionBefore: session.onionBefore,
+      onionAfter: session.onionAfter,
+      onionCurrentLayerOnly: session.onionCurrentLayerOnly,
+    }));
+  }
+
   private async persistWorkspace(): Promise<void> {
     try {
-      await saveRecovery(this.sessions.map((session) => projectOf(session)), this.activeIndex);
+      await saveRecovery(this.sessions.map((session) => projectOf(session)), this.activeIndex, this.recoveryViews());
     } catch {
       /* segue sem a cópia de recuperação */
     }

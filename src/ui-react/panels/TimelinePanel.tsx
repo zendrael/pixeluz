@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import {
   ArrowLeft,
+  ArrowLeftRight,
   ArrowRight,
   ChevronLeft,
   ChevronRight,
@@ -16,7 +17,8 @@ import {
   Plus,
   SkipBack,
   SkipForward,
-  Square,
+  SquareDashed,
+  SquareStack,
   Tag,
   Trash2,
 } from "lucide-react";
@@ -99,10 +101,9 @@ export function TimelinePanel() {
           pressed={session.frameRangeMode}
           onClick={() => workspace.toggleFrameRangeMode()}
         >
-          <Square />
+          <SquareDashed />
         </Tiny>
         <Tiny title={text.addTag} onClick={() => workspace.addTag()}><Tag /></Tiny>
-        <Tiny title={text.onionPreset} onClick={() => workspace.toggleOnionPreset()}><Layers /></Tiny>
         <label className="flex items-center gap-1 text-muted-foreground">
           {text.onionBefore}
           <Input
@@ -130,7 +131,14 @@ export function TimelinePanel() {
           pressed={session.onionCurrentLayerOnly}
           onClick={() => workspace.toggleOnionCurrentLayerOnly()}
         >
-          <Square />
+          <SquareStack />
+        </Tiny>
+        <Tiny
+          title={text.onionPreset}
+          pressed={session.onionBefore > 0 || session.onionAfter > 0}
+          onClick={() => workspace.toggleOnionPreset()}
+        >
+          <Layers />
         </Tiny>
         <Tiny title={text.frameActions} pressed={more} onClick={() => setMore((value) => !value)}>
           <MoreHorizontal />
@@ -139,12 +147,12 @@ export function TimelinePanel() {
       </div>
       {more ? (
         <div className="flex flex-wrap items-center gap-1 border-b px-2 py-1">
-          <Tiny title={text.addFrame} onClick={() => workspace.addFrame(false)}><Plus /></Tiny>
-          <Tiny title={text.duplicateFrame} onClick={() => workspace.addFrame(true)}><Copy /></Tiny>
+          <Tiny title={text.addFrame} onClick={() => workspace.addFrame(true)}><Plus /></Tiny>
+          <Tiny title={text.duplicateFrame} onClick={() => workspace.addFrame(false)}><Copy /></Tiny>
           <Tiny title={text.deleteFrame} onClick={() => workspace.deleteActiveFrame()}><Trash2 /></Tiny>
           <Tiny title={text.moveFrameBack} onClick={() => workspace.moveActiveFrame(-1)}><ArrowLeft /></Tiny>
           <Tiny title={text.moveFrameForward} onClick={() => workspace.moveActiveFrame(1)}><ArrowRight /></Tiny>
-          <Tiny title={text.reverseRange} onClick={() => workspace.reversePlaybackRange()}><ArrowLeft className="rotate-180" /></Tiny>
+          <Tiny title={text.reverseRange} onClick={() => workspace.reversePlaybackRange()}><ArrowLeftRight /></Tiny>
           <Tiny title={text.copyCels} onClick={() => workspace.copyCelsToNext()}><Clipboard /></Tiny>
           <label className="flex items-center gap-1 text-muted-foreground">
             {text.onionOpacity}

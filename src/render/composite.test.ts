@@ -3,7 +3,8 @@ import { createImage, setPixel } from "../domain/image-buffer";
 import { createSprite } from "../domain/factory";
 import { findCel } from "../domain/sprite";
 import type { BlendMode, Rgba } from "../domain/types";
-import { compositeFrame, readPixel } from "./composite";
+import { compositeFrame, compositeOnionView, readPixel } from "./composite";
+import { EditorSession } from "../app/session";
 
 /** Blue over red, both opaque. Literals from the channel/HSL formulas, not from blendRgb. */
 const BLEND_CASES: Array<{ mode: BlendMode; rgb: Rgba }> = [
@@ -129,5 +130,19 @@ describe("composite", () => {
     expect(readPixel(out, 2, 0)?.a).toBe(0);
     expect(readPixel(out, 0, 1)?.a).toBe(0);
     expect(readPixel(out, 2, 1)).toEqual({ r: 0, g: 0, b: 0, a: 255 });
+  });
+});
+
+describe("compositeOnionView", () => {
+  it("keeps the previous drawing visible on an empty frame", () => {
+    const doc = createSprite(1, 1, "onion-view");
+    const session = new EditorSession(doc);
+    const cel = findCel(doc, doc.layers[0]!.id, doc.frames[0]!.id)!;
+    setPixel(cel.image, 0, 0, { r: 0, g: 0, b: 0, a: 255 });
+    session.addFrame(true);
+    session.setOnion(1, 0);
+    const view = compositeOnionView(session.composite(), session.onionLayers());
+    expect(readPixel(session.composite(), 0, 0)?.a).toBe(0);
+    expect(readPixel(view, 0, 0)?.a).toBeGreaterThan(0);
   });
 });

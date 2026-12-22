@@ -56,7 +56,7 @@ import {
 } from "../domain/selection";
 import { rotateSelectionNearest, scaleSelectionNearest } from "../domain/free-transform";
 import { editSelection, type SelectionOp } from "../domain/selection-edit";
-import { contentLayers, createCel, findCel, findLayer, isPaintable, paintableLayers } from "../domain/sprite";
+import { contentLayers, createCel, findCel, findLayer, isPaintable, layerAndDescendantIds, paintableLayers } from "../domain/sprite";
 import { emptyTileGrid, makeTileset, paintTilePoints, rasterizeTiles, tileCel, type TileDrawMode, type TilePixelMode } from "../domain/tiles";
 import type { BlendMode, ColorMode, ImageBuffer, Layer, LayerKind, PixelChange, Rgba, SpriteDocument, Tag } from "../domain/types";
 import { compositeFrame } from "../render/composite";
@@ -100,11 +100,11 @@ export class EditorSession implements EditorApi {
   floating: FloatingSelection | null = null;
   onionBefore = 0;
   onionAfter = 0;
-  onionOpacityBefore = 0.28;
-  onionOpacityAfter = 0.18;
+  onionOpacityBefore = 0.8;
+  onionOpacityAfter = 0.65;
   onionTintBefore: Rgba = { r: 80, g: 160, b: 255, a: 255 };
   onionTintAfter: Rgba = { r: 255, g: 120, b: 80, a: 255 };
-  onionCurrentLayerOnly = true;
+  onionCurrentLayerOnly = false;
   celClipboard: { layerId: string; frameId: string } | null = null;
   selectedFrameFrom: number | null = null;
   selectedFrameTo: number | null = null;
@@ -281,7 +281,7 @@ export class EditorSession implements EditorApi {
 
   onionLayers(): Array<{ image: ImageBuffer; alpha: number; tint: Rgba }> {
     const layers: Array<{ image: ImageBuffer; alpha: number; tint: Rgba }> = [];
-    const layerOpt = this.onionCurrentLayerOnly ? { layerId: this.activeLayerId } : {};
+    const layerOpt = this.onionLayerFilter();
     for (let step = this.onionBefore; step >= 1; step -= 1) {
       const frame = this.doc.frames[this.activeFrameIndex - step];
       if (frame) {
@@ -303,6 +303,13 @@ export class EditorSession implements EditorApi {
       }
     }
     return layers;
+  }
+
+  private onionLayerFilter(): { layerId?: string; layerIds?: string[] } {
+    if (!this.onionCurrentLayerOnly) return {};
+    const active = findLayer(this.doc, this.activeLayerId);
+    if (active?.kind === "group") return { layerIds: layerAndDescendantIds(this.doc, active.id) };
+    return { layerId: this.activeLayerId };
   }
 
   setOnion(before: number, after: number): void {

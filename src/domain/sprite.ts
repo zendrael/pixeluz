@@ -77,3 +77,17 @@ export function createCel(layerId: string, frameId: string, width: number, heigh
 export function findLayer(doc: SpriteDocument, layerId: string): Layer | undefined {
   return doc.layers.find((layer) => layer.id === layerId);
 }
+
+/** Layer id plus every descendant, walking `parentId`. */
+export function layerAndDescendantIds(doc: SpriteDocument, layerId: string): string[] {
+  const ids = [layerId];
+  const visit = (parentId: string): void => {
+    for (const layer of doc.layers) {
+      if (layer.parentId !== parentId) continue;
+      ids.push(layer.id);
+      visit(layer.id);
+    }
+  };
+  visit(layerId);
+  return ids;
+}

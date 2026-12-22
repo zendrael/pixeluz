@@ -4,7 +4,7 @@ import "./index.css";
 import { Workspace, type WorkspaceBoot } from "./app/workspace";
 import { EditorSession } from "./app/session";
 import type { LoadedProject } from "./io/project-json";
-import { loadRecovery } from "./storage/db";
+import { loadRecovery, type RecoveryView } from "./storage/db";
 import { applyLocale, readLocale, type Locale } from "./ui/i18n";
 import { watchForUpdate } from "./pwa/register";
 import { App } from "./ui-react/App";
@@ -18,10 +18,18 @@ const reactRoot = createRoot(rootEl);
 
 let current: Workspace | null = null;
 
-function sessionFromProject(project: LoadedProject): EditorSession {
+function sessionFromProject(project: LoadedProject, view?: RecoveryView): EditorSession {
   const session = new EditorSession(project.sprite);
   session.foreground = { ...project.foreground };
   session.background = { ...project.background };
+  if (view) {
+    session.setActiveFrame(view.frameIndex);
+    if (project.sprite.layers.some((layer) => layer.id === view.layerId)) {
+      session.setActiveLayer(view.layerId);
+    }
+    session.setOnion(view.onionBefore, view.onionAfter);
+    session.setOnionCurrentLayerOnly(view.onionCurrentLayerOnly);
+  }
   session.dirty = false;
   return session;
 }
@@ -59,7 +67,7 @@ void loadRecovery()
       return;
     }
     mount({
-      sessions: recovered.projects.map(sessionFromProject),
+      sessions: recovered.projects.map((project, index) => sessionFromProject(project, recovered.views?.[index])),
       activeIndex: recovered.activeIndex,
       recovered: true,
     });

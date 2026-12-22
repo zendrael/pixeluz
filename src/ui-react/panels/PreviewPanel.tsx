@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { compositeOnionView } from "@/render/composite";
 import { drawPreview } from "@/ui/preview-draw";
 import { text } from "@/ui/i18n";
 import { useWorkspace } from "@/ui-react/workspace-context";
@@ -10,7 +11,7 @@ export function PreviewPanel() {
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    drawPreview(canvas, session.exportFrame(), session.preview);
+    drawPreview(canvas, compositeOnionView(session.composite(), session.onionLayers()), session.preview);
   }, [session, revision]);
 
   return (

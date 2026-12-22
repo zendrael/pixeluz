@@ -47,6 +47,27 @@ describe("armazenamento", () => {
     expect(cel && getPixel(cel.image, 0, 0)).toEqual(red);
   });
 
+  it("recupera o quadro ativo e o onion de cada aba", async () => {
+    const first = project("Um");
+    await saveRecovery([first], 0, [
+      {
+        frameIndex: 1,
+        layerId: first.sprite.layers[0]!.id,
+        onionBefore: 1,
+        onionAfter: 1,
+        onionCurrentLayerOnly: false,
+      },
+    ]);
+    const recovery = await loadRecovery();
+    expect(recovery?.views?.[0]).toEqual({
+      frameIndex: 1,
+      layerId: first.sprite.layers[0]!.id,
+      onionBefore: 1,
+      onionAfter: 1,
+      onionCurrentLayerOnly: false,
+    });
+  });
+
   it("mantém projects ao subir o schema que adiciona recovery", async () => {
     await resetDatabaseForTests();
     const legacy = await openDB("pixeluz", 1, {
