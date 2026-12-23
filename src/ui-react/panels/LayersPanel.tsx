@@ -162,7 +162,7 @@ export function LayersPanel() {
                   index === 0
                     ? undefined
                     : {
-                        backgroundImage: `url(${tileDataUrl(tile.width, tile.height, tile.data)})`,
+                        backgroundImage: `url(${tileDataUrl(tile.width, tile.height, tile.data, session.pixelVersion)})`,
                         backgroundSize: "cover",
                       }
                 }
@@ -257,7 +257,17 @@ function Tiny({ title, onClick, children }: { title: string; onClick: () => void
   );
 }
 
-function tileDataUrl(width: number, height: number, data: Uint8ClampedArray): string {
+const tileUrls = new WeakMap<Uint8ClampedArray, { version: number; url: string }>();
+
+function tileDataUrl(width: number, height: number, data: Uint8ClampedArray, version: number): string {
+  const cached = tileUrls.get(data);
+  if (cached?.version === version) return cached.url;
+  const url = renderTileUrl(width, height, data);
+  tileUrls.set(data, { version, url });
+  return url;
+}
+
+function renderTileUrl(width: number, height: number, data: Uint8ClampedArray): string {
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;

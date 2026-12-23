@@ -57,13 +57,13 @@ function database(): Promise<IDBPDatabase<PixeluzDb>> {
   return databasePromise;
 }
 
-export async function saveProject(project: LoadedProject): Promise<void> {
+export async function saveProject(project: LoadedProject, json = serializeProject(project)): Promise<void> {
   const db = await database();
   await db.put("projects", {
     id: project.sprite.id,
     name: project.sprite.name,
     updatedAt: Date.now(),
-    json: serializeProject(project),
+    json,
   });
 }
 
@@ -88,7 +88,7 @@ export async function deleteProject(id: string): Promise<void> {
 }
 
 export async function saveRecovery(
-  projects: LoadedProject[],
+  projects: ReadonlyArray<LoadedProject | string>,
   activeIndex: number,
   views?: RecoveryView[],
 ): Promise<void> {
@@ -96,7 +96,7 @@ export async function saveRecovery(
   const row: RecoveryRow = {
     updatedAt: Date.now(),
     activeIndex,
-    projects: projects.map((project) => serializeProject(project)),
+    projects: projects.map((project) => (typeof project === "string" ? project : serializeProject(project))),
   };
   if (views) row.views = views;
   await db.put("recovery", row, "workspace");

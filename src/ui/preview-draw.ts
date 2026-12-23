@@ -1,6 +1,7 @@
 import type { PalettePreset } from "../domain/palettes";
 import type { ImageBuffer, SpriteDocument } from "../domain/types";
 import { compositeFrame } from "../render/composite";
+import { asImageData } from "../render/image-data";
 import { text } from "./i18n";
 
 export function previewPixels(spriteWidth: number, spriteHeight: number, boxWidth: number, boxHeight: number): { width: number; height: number } {
@@ -23,11 +24,7 @@ export function drawPreview(canvas: HTMLCanvasElement, image: ImageBuffer, overl
   const context = canvas.getContext("2d");
   if (!context) return;
   const pixels = overlay ? blendOver(image, overlay) : image.data;
-  context.putImageData(
-    new ImageData(new Uint8ClampedArray(overChecker(canvas, pixels, image.width, image.height)), image.width, image.height),
-    0,
-    0,
-  );
+  context.putImageData(asImageData({ width: image.width, height: image.height, data: overChecker(canvas, pixels, image.width, image.height) }), 0, 0);
   const frame = canvas.parentElement;
   if (!frame || frame.clientWidth < 2 || frame.clientHeight < 2) return;
   const box = previewPixels(image.width, image.height, frame.clientWidth, frame.clientHeight);
@@ -96,7 +93,7 @@ export function drawThumb(canvas: HTMLCanvasElement, doc: SpriteDocument, frameI
   }
   const context = canvas.getContext("2d");
   if (!context) return;
-  context.putImageData(new ImageData(new Uint8ClampedArray(image.data), image.width, image.height), 0, 0);
+  context.putImageData(asImageData(image), 0, 0);
 }
 
 export function paletteCredit(id: PalettePreset["id"] | ""): string {

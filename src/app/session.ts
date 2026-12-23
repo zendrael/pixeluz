@@ -59,7 +59,7 @@ import { editSelection, type SelectionOp } from "../domain/selection-edit";
 import { contentLayers, createCel, findCel, findLayer, isPaintable, layerAndDescendantIds, paintableLayers } from "../domain/sprite";
 import { emptyTileGrid, makeTileset, paintTilePoints, rasterizeTiles, tileCel, type TileDrawMode, type TilePixelMode } from "../domain/tiles";
 import type { BlendMode, ColorMode, ImageBuffer, Layer, LayerKind, PixelChange, Rgba, SpriteDocument, Tag } from "../domain/types";
-import { compositeFrame } from "../render/composite";
+import { compositeFrame, compositeRegion, type CompositeOptions, type OnionLayer, type Region } from "../render/composite";
 import { rasterizeText, type TextFont } from "../render/text-raster";
 import type { EditorApi } from "../tools/tool";
 import type { Command } from "../commands/command";
@@ -137,7 +137,12 @@ export class EditorSession implements EditorApi {
   private stroking = false;
   private timer = 0;
   private playPing: 1 | -1 = 1;
-  private cache: { frameId: string; image: ImageBuffer } | null = null;
+  private cache: CompositeCache | null = null;
+  private flatCache: CompositeCache | null = null;
+  private onionCache: { key: string; layers: OnionLayer[] } | null = null;
+  private pixelEpoch = 0;
+  private celEpoch = 0;
+  private readonly imageEpochs = new WeakMap<ImageBuffer, number>();
   private readonly history = new History();
   private readonly listeners = new Set<Listener>();
 
@@ -194,10 +199,22 @@ export class EditorSession implements EditorApi {
   }
 
   composite(): ImageBuffer {
+    return this.cached("cache", { references: true });
+  }
+
+  private cached(slot: "cache" | "flatCache", options: CompositeOptions): ImageBuffer {
     const frameId = this.activeFrameId;
-    if (this.cache?.frameId === frameId) return this.cache.image;
-    const image = compositeFrame(this.doc, frameId, { references: true });
-    this.cache = { frameId, image };
+    const entry = this[slot];
+    if (entry?.frameId === frameId) {
+      if (entry.dirty) {
+        compositeRegion(entry.image, this.doc, frameId, options, entry.dirty);
+        entry.image = { ...entry.image };
+        entry.dirty = null;
+      }
+      return entry.image;
+    }
+    const image = compositeFrame(this.doc, frameId, options);
+    this[slot] = { frameId, image, dirty: null };
     return image;
   }
 
@@ -258,12 +275,12 @@ export class EditorSession implements EditorApi {
         const cel = findCel(this.doc, layerId, frameId);
         if (cel) for (const change of changes) setPixel(cel.image, change.x, change.y, change.before);
       }
-      this.cache = null;
+      this.invalidateCel(layerId, frameId);
       this.emit("canvas");
       return;
     }
     if (changes.length === 0) {
-      this.cache = null;
+      this.invalidateCel(layerId, frameId);
       this.emit("canvas");
       return;
     }
@@ -271,16 +288,48 @@ export class EditorSession implements EditorApi {
     if (!alreadyApplied) command.execute(this.doc);
     this.history.pushApplied(command);
     this.dirty = true;
-    this.cache = null;
+    this.invalidateCel(layerId, frameId);
+    this.onionCache = null;
     this.emit("canvas");
   }
 
   exportFrame(): ImageBuffer {
-    return compositeFrame(this.doc, this.activeFrameId);
+    return this.cached("flatCache", {});
   }
 
-  onionLayers(): Array<{ image: ImageBuffer; alpha: number; tint: Rgba }> {
-    const layers: Array<{ image: ImageBuffer; alpha: number; tint: Rgba }> = [];
+  /** Moves on every document-wide pixel invalidation (commands, undo, tile edits). */
+  get pixelVersion(): number {
+    return this.pixelEpoch;
+  }
+
+  /** Changes whenever the pixels behind the layer/frame thumbnail may have changed. */
+  thumbStamp(layerId: string, frameId: string): string {
+    const image = findCel(this.doc, layerId, frameId)?.image;
+    const local = image ? (this.imageEpochs.get(image) ?? 0) : this.celEpoch;
+    return `${this.pixelEpoch}:${local}`;
+  }
+
+  onionLayers(): OnionLayer[] {
+    const key = [
+      this.pixelEpoch,
+      this.activeFrameIndex,
+      this.activeLayerId,
+      this.onionBefore,
+      this.onionAfter,
+      this.onionCurrentLayerOnly,
+      this.onionOpacityBefore,
+      this.onionOpacityAfter,
+      rgbaKey(this.onionTintBefore),
+      rgbaKey(this.onionTintAfter),
+    ].join("|");
+    if (this.onionCache?.key === key) return this.onionCache.layers;
+    const layers = this.buildOnionLayers();
+    this.onionCache = { key, layers };
+    return layers;
+  }
+
+  private buildOnionLayers(): OnionLayer[] {
+    const layers: OnionLayer[] = [];
     const layerOpt = this.onionLayerFilter();
     for (let step = this.onionBefore; step >= 1; step -= 1) {
       const frame = this.doc.frames[this.activeFrameIndex - step];
@@ -469,9 +518,34 @@ export class EditorSession implements EditorApi {
     this.applySelectionMask(mask);
   }
 
-  invalidateCanvas(): void {
-    this.cache = null;
+  /** `region` limits the recomposite to the pixels the active cel changed; omit it when unsure. */
+  invalidateCanvas(region?: Region): void {
+    if (region) {
+      const cache = this.cache;
+      const flat = this.flatCache;
+      this.invalidateCel(this.activeLayerId, this.activeFrameId);
+      this.cache = withDirty(cache, region);
+      this.flatCache = withDirty(flat, region);
+    } else {
+      this.invalidateCel(this.activeLayerId, this.activeFrameId);
+    }
     this.emit("canvas");
+  }
+
+  private invalidate(): void {
+    this.cache = null;
+    this.flatCache = null;
+    this.onionCache = null;
+    this.pixelEpoch += 1;
+  }
+
+  /** Active-frame caches only; onion frames and other cels keep theirs. */
+  private invalidateCel(layerId: string, frameId: string): void {
+    this.cache = null;
+    this.flatCache = null;
+    this.celEpoch += 1;
+    const image = findCel(this.doc, layerId, frameId)?.image;
+    if (image) this.imageEpochs.set(image, (this.imageEpochs.get(image) ?? 0) + 1);
   }
 
   setView(zoom: number, panX: number, panY: number): void {
@@ -548,7 +622,6 @@ export class EditorSession implements EditorApi {
     const next = Math.max(0, Math.min(this.doc.frames.length - 1, index));
     if (next === this.activeFrameIndex) return;
     this.activeFrameIndex = next;
-    this.cache = null;
     this.emit("document");
   }
 
@@ -576,7 +649,7 @@ export class EditorSession implements EditorApi {
     command.execute(this.doc);
     this.history.pushApplied(command);
     this.dirty = true;
-    this.cache = null;
+    this.invalidate();
     this.activeFrameIndex = index;
     this.emit("document");
   }
@@ -641,7 +714,6 @@ export class EditorSession implements EditorApi {
         this.selectedFrameFrom = next;
         this.selectedFrameTo = next;
         this.activeFrameIndex = next;
-        this.cache = null;
         this.emit("document");
         return;
       }
@@ -650,7 +722,6 @@ export class EditorSession implements EditorApi {
       this.rangeAnchor = null;
       this.frameRangeMode = false;
       this.activeFrameIndex = next;
-      this.cache = null;
       this.emit("document");
       return;
     }
@@ -660,7 +731,6 @@ export class EditorSession implements EditorApi {
       this.selectedFrameFrom = Math.min(anchor, next);
       this.selectedFrameTo = Math.max(anchor, next);
       this.activeFrameIndex = next;
-      this.cache = null;
       this.emit("document");
       return;
     }
@@ -771,7 +841,8 @@ export class EditorSession implements EditorApi {
       this.selectedTile,
       this.selection,
     );
-    this.invalidateCanvas();
+    this.invalidate();
+    this.emit("canvas");
   }
 
   commitTileStroke(): void {
@@ -1144,7 +1215,7 @@ export class EditorSession implements EditorApi {
     command.execute(this.doc);
     this.history.pushApplied(command);
     this.dirty = true;
-    this.cache = null;
+    this.invalidate();
     this.activeFrameIndex = target;
     this.emit("document");
   }
@@ -1597,7 +1668,7 @@ export class EditorSession implements EditorApi {
     this.preview = null;
     this.selection = null;
     this.floating = null;
-    this.cache = null;
+    this.invalidate();
     this.edits = 0;
     this.exportedEdit = -1;
     this.dirty = false;
@@ -1676,7 +1747,8 @@ export class EditorSession implements EditorApi {
     if (width === this.doc.width && height === this.doc.height && dx === 0 && dy === 0) return;
     this.run(new ResizeCanvasCommand(width, height, dx, dy));
     this.selection = null;
-    this.invalidateCanvas();
+    this.invalidate();
+    this.emit("canvas");
   }
 
   private regionImage(image: ImageBuffer): { image: ImageBuffer; x: number; y: number } | null {
@@ -1755,14 +1827,14 @@ export class EditorSession implements EditorApi {
     command.execute(this.doc);
     this.history.pushApplied(command);
     this.dirty = true;
-    this.cache = null;
+    this.invalidate();
     this.clampFrame();
     this.emit("document");
   }
 
   private afterHistory(): void {
     this.dirty = true;
-    this.cache = null;
+    this.invalidate();
     this.preview = null;
     this.clampFrame();
     if (!this.doc.layers.some((layer) => layer.id === this.activeLayerId)) {
@@ -1786,7 +1858,6 @@ export class EditorSession implements EditorApi {
       const step = stepPlayback(this.activeFrameIndex, bounds.from, bounds.to, bounds.direction, this.playPing);
       this.activeFrameIndex = step.index;
       this.playPing = step.ping;
-      this.cache = null;
       this.emit("document");
       this.schedule();
     }, delay);
@@ -1795,6 +1866,23 @@ export class EditorSession implements EditorApi {
   private emit(kind: ChangeKind): void {
     for (const listener of this.listeners) listener(kind);
   }
+}
+
+type CompositeCache = { frameId: string; image: ImageBuffer; dirty: Region | null };
+
+function withDirty(entry: CompositeCache | null, region: Region): CompositeCache | null {
+  if (!entry) return null;
+  const dirty = entry.dirty;
+  return {
+    ...entry,
+    dirty: dirty
+      ? { x0: Math.min(dirty.x0, region.x0), y0: Math.min(dirty.y0, region.y0), x1: Math.max(dirty.x1, region.x1), y1: Math.max(dirty.y1, region.y1) }
+      : region,
+  };
+}
+
+function rgbaKey(color: Rgba): string {
+  return `${color.r},${color.g},${color.b},${color.a}`;
 }
 
 function samePixels(left: Uint8ClampedArray, right: Uint8ClampedArray): boolean {

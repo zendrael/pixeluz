@@ -1,20 +1,6 @@
-import { useCallback, useMemo, useState, type ReactNode } from "react";
-import {
-  Mosaic,
-  MosaicWindow,
-  createBalancedTreeFromLeaves,
-  getLeaves,
-  type MosaicNode,
-  type MosaicPath,
-} from "react-mosaic-component";
-import {
-  missingPanels,
-  readMosaicLayout,
-  resetMosaicLayout,
-  writeMosaicLayout,
-  type MosaicTree,
-  type PanelId,
-} from "@/ui/mosaic-layout";
+import { useCallback, useMemo, type ReactNode } from "react";
+import { Mosaic, MosaicWindow, type MosaicNode, type MosaicPath } from "react-mosaic-component";
+import { resetMosaicLayout, writeMosaicLayout, type MosaicTree, type PanelId } from "@/ui/mosaic-layout";
 import { text } from "@/ui/i18n";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { SpriteCanvas } from "@/ui-react/canvas/SpriteCanvas";
@@ -53,7 +39,7 @@ type MosaicDesktopProps = {
   onChange: (tree: MosaicTree) => void;
 };
 
-export function MosaicDesktop({ value, onChange }: MosaicDesktopProps) {
+export default function MosaicDesktop({ value, onChange }: MosaicDesktopProps) {
   const node = useMemo(() => toNode(value), [value]);
 
   const renderTile = useCallback((id: PanelId, path: MosaicPath) => (
@@ -108,31 +94,4 @@ export function MosaicDesktop({ value, onChange }: MosaicDesktopProps) {
       />
     </div>
   );
-}
-
-export function useMosaicLayout() {
-  const [value, setValue] = useState<MosaicTree>(() => readMosaicLayout());
-
-  const reset = useCallback(() => {
-    setValue(resetMosaicLayout());
-  }, []);
-
-  const showPanel = useCallback((id: PanelId) => {
-    setValue((current) => {
-      const leaves = getLeaves(toNode(current));
-      if (leaves.includes(id)) return current;
-      const next = createBalancedTreeFromLeaves([...leaves, id]) ?? id;
-      const tree = fromNode(next);
-      writeMosaicLayout(tree);
-      return tree;
-    });
-  }, []);
-
-  return {
-    value,
-    setValue,
-    reset,
-    showPanel,
-    missing: missingPanels(value),
-  };
 }

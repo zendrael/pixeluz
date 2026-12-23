@@ -7,7 +7,6 @@ import { downloadBlob, downloadDataUrl, filePickerAvailable, OPEN_FILE_TYPES, PA
 import { readAse, writeAse, isAseFile } from "../io/ase";
 import { isImageFile, readImageSprite } from "../io/image-file";
 import { writeGif } from "../io/gif";
-import { encodeAnimation } from "../io/video-encode";
 import { encodePng } from "../io/png";
 import { atlasJson, buildSpriteSheet } from "../io/sheet";
 import { zipStored } from "../io/zip";
@@ -88,11 +87,15 @@ export class Workspace {
   legacyFilePickers: LegacyFilePickers | null = null;
 
   private readonly listeners = new Set<WorkspaceListener>();
+  private readonly hoverListeners = new Set<WorkspaceListener>();
   private readonly stops: Array<() => void> = [];
   private readonly abort = new AbortController();
   private onChange: ((kind: ChangeKind) => void) | undefined;
   private pending: ChangeKind | null = null;
   private frame = 0;
+  private hoverFrame = 0;
+  private recoveryWritten: { key: string; jsons: string[] } | null = null;
+  private readonly jsonCache = new WeakMap<EditorSession, { doc: EditorSession["doc"]; stamp: number; json: string }>();
   private autosaveTimer = 0;
   private flashTimer = 0;
   private flashState: FlashState | null = null;
@@ -145,7 +148,9 @@ export class Workspace {
   dispose(): void {
     this.abort.abort();
     if (this.frame) cancelAnimationFrame(this.frame);
+    if (this.hoverFrame) cancelAnimationFrame(this.hoverFrame);
     this.frame = 0;
+    this.hoverFrame = 0;
     this.pending = null;
     for (const stop of this.stops) stop();
     this.stops.length = 0;
@@ -153,6 +158,7 @@ export class Workspace {
     window.clearTimeout(this.flashTimer);
     for (const session of this.sessions) session.pausePlayback();
     this.listeners.clear();
+    this.hoverListeners.clear();
     this.viewport = null;
   }
 
@@ -175,8 +181,21 @@ export class Workspace {
   }
 
   setHover(point: { x: number; y: number } | null): void {
+    if (point?.x === this.hover?.x && point?.y === this.hover?.y) return;
     this.hover = point;
-    this.bump();
+    if (this.hoverFrame) return;
+    this.hoverFrame = requestAnimationFrame(() => {
+      this.hoverFrame = 0;
+      for (const listener of this.hoverListeners) listener();
+    });
+  }
+
+  /** Hover has its own channel so moving the pointer does not re-render every panel. */
+  subscribeHover(listener: WorkspaceListener): () => void {
+    this.hoverListeners.add(listener);
+    return () => {
+      this.hoverListeners.delete(listener);
+    };
   }
 
   setTool(id: ToolId): void {
@@ -185,6 +204,7 @@ export class Workspace {
     this.tool.onCancel();
     this.tool = tool;
     this.viewport?.syncCursor();
+    this.viewport?.draw();
     this.bump();
   }
 
@@ -351,6 +371,7 @@ export class Workspace {
   async exportVideo(scale: 1 | 2 | 4 | 8): Promise<void> {
     const name = safeFilename(this.session.doc.name);
     try {
+      const { encodeAnimation } = await import("../io/video-encode");
       const encoded = await encodeAnimation(this.session.exportAnimation({ tagRange: true }), {
         scale,
         background: this.session.background,
@@ -1035,13 +1056,32 @@ export class Workspace {
     const dirty = this.sessions.filter((session) => session.dirty);
     try {
       for (const session of dirty) {
-        await saveProject(projectOf(session));
+        await saveProject(projectOf(session), this.projectJson(session));
         session.markClean();
       }
-      await saveRecovery(this.sessions.map((session) => projectOf(session)), this.activeIndex, this.recoveryViews());
+      await this.writeRecovery();
     } catch {
       /* o próximo ciclo tenta de novo */
     }
+  }
+
+  private projectJson(session: EditorSession): string {
+    const stamp = session.editStamp();
+    const cached = this.jsonCache.get(session);
+    if (cached?.stamp === stamp && cached.doc === session.doc) return cached.json;
+    const json = serializeProject(projectOf(session));
+    this.jsonCache.set(session, { doc: session.doc, stamp, json });
+    return json;
+  }
+
+  private async writeRecovery(): Promise<void> {
+    const views = this.recoveryViews();
+    const jsons = this.sessions.map((session) => this.projectJson(session));
+    const key = JSON.stringify([this.activeIndex, views]);
+    const last = this.recoveryWritten;
+    if (last && last.key === key && last.jsons.length === jsons.length && last.jsons.every((json, index) => json === jsons[index])) return;
+    await saveRecovery(jsons, this.activeIndex, views);
+    this.recoveryWritten = { key, jsons };
   }
 
   private recoveryViews(): RecoveryView[] {
@@ -1056,7 +1096,7 @@ export class Workspace {
 
   private async persistWorkspace(): Promise<void> {
     try {
-      await saveRecovery(this.sessions.map((session) => projectOf(session)), this.activeIndex, this.recoveryViews());
+      await this.writeRecovery();
     } catch {
       /* segue sem a cópia de recuperação */
     }

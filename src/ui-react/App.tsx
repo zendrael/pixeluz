@@ -1,26 +1,21 @@
-import { useEffect } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
 import type { Workspace } from "@/app/workspace";
 import type { Locale } from "@/ui/i18n";
-import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Header } from "@/ui-react/chrome/Header";
 import { DocTabs } from "@/ui-react/chrome/DocTabs";
 import { OptionsBar } from "@/ui-react/chrome/OptionsBar";
 import { StatusBar } from "@/ui-react/chrome/StatusBar";
-import { DialogProvider, useDialogs } from "@/ui-react/dialogs/dialog-context";
+import { DialogProvider, useDialogs, type DialogId } from "@/ui-react/dialogs/dialog-context";
 import { DialogHost } from "@/ui-react/dialogs/DialogHost";
-import { NewSpriteDialog } from "@/ui-react/dialogs/NewSpriteDialog";
-import { OpenDialog } from "@/ui-react/dialogs/OpenDialog";
-import { SettingsDialog } from "@/ui-react/dialogs/SettingsDialog";
-import { ShortcutsDialog } from "@/ui-react/dialogs/ShortcutsDialog";
-import { VideoExportDialog } from "@/ui-react/dialogs/VideoExportDialog";
-import { AnimPreviewDialog } from "@/ui-react/dialogs/AnimPreviewDialog";
 import { useIsDesktop } from "@/ui-react/hooks/useIsDesktop";
 import { useShortcuts } from "@/ui-react/hooks/useShortcuts";
-import { MosaicDesktop, useMosaicLayout } from "@/ui-react/layout/MosaicDesktop";
+import { useMosaicLayout } from "@/ui-react/layout/useMosaicLayout";
 import { MobileShell } from "@/ui-react/layout/MobileShell";
 import { FilePickers } from "@/ui-react/FilePickers";
 import { WorkspaceProvider } from "@/ui-react/workspace-context";
+
+const MosaicDesktop = lazy(() => import("@/ui-react/layout/MosaicDesktop"));
 
 type AppProps = {
   workspace: Workspace;
@@ -36,7 +31,6 @@ export function App({ workspace, onLocaleChange }: AppProps) {
       <DialogProvider initial={initial}>
         <TooltipProvider>
           <AppShell workspace={workspace} onLocaleChange={onLocaleChange} />
-          <Toaster />
         </TooltipProvider>
       </DialogProvider>
     </WorkspaceProvider>
@@ -71,7 +65,9 @@ function AppShell({
       <OptionsBar />
       <div className="relative min-h-0 min-w-0 flex-1">
         {desktop ? (
-          <MosaicDesktop value={mosaic.value} onChange={mosaic.setValue} />
+          <Suspense fallback={null}>
+            <MosaicDesktop value={mosaic.value} onChange={mosaic.setValue} />
+          </Suspense>
         ) : (
           <MobileShell />
         )}
@@ -79,12 +75,31 @@ function AppShell({
       <StatusBar />
       <FilePickers />
       <DialogHost />
-      <NewSpriteDialog />
-      <OpenDialog />
-      <SettingsDialog onLocaleChange={onLocaleChange} />
-      <ShortcutsDialog />
-      <VideoExportDialog />
-      <AnimPreviewDialog />
+      <Dialogs onLocaleChange={onLocaleChange} />
     </div>
+  );
+}
+
+const NewSpriteDialog = lazy(() => import("@/ui-react/dialogs/NewSpriteDialog").then((m) => ({ default: m.NewSpriteDialog })));
+const OpenDialog = lazy(() => import("@/ui-react/dialogs/OpenDialog").then((m) => ({ default: m.OpenDialog })));
+const SettingsDialog = lazy(() => import("@/ui-react/dialogs/SettingsDialog").then((m) => ({ default: m.SettingsDialog })));
+const ShortcutsDialog = lazy(() => import("@/ui-react/dialogs/ShortcutsDialog").then((m) => ({ default: m.ShortcutsDialog })));
+const VideoExportDialog = lazy(() => import("@/ui-react/dialogs/VideoExportDialog").then((m) => ({ default: m.VideoExportDialog })));
+const AnimPreviewDialog = lazy(() => import("@/ui-react/dialogs/AnimPreviewDialog").then((m) => ({ default: m.AnimPreviewDialog })));
+
+/** Each dialog loads and mounts on first open, then stays mounted so its close animation runs. */
+function Dialogs({ onLocaleChange }: { onLocaleChange: AppProps["onLocaleChange"] }) {
+  const { open } = useDialogs();
+  const [seen, setSeen] = useState<ReadonlySet<DialogId>>(() => new Set(open ? [open] : []));
+  if (open && !seen.has(open)) setSeen(new Set([...seen, open]));
+  return (
+    <Suspense fallback={null}>
+      {seen.has("new") ? <NewSpriteDialog /> : null}
+      {seen.has("open") ? <OpenDialog /> : null}
+      {seen.has("settings") ? <SettingsDialog onLocaleChange={onLocaleChange} /> : null}
+      {seen.has("shortcuts") ? <ShortcutsDialog /> : null}
+      {seen.has("video") ? <VideoExportDialog /> : null}
+      {seen.has("anim-preview") ? <AnimPreviewDialog /> : null}
+    </Suspense>
   );
 }

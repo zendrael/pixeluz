@@ -35,10 +35,6 @@ export function SpriteCanvas() {
   }, [workspace]);
 
   useEffect(() => {
-    viewportRef.current?.draw();
-  }, [revision]);
-
-  useEffect(() => {
     if (tool.id === "text" && session.textOpen) fieldRef.current?.focus();
   }, [tool.id, session.textOpen, revision]);
 

@@ -5,7 +5,7 @@ import { Workspace, type WorkspaceBoot } from "./app/workspace";
 import { EditorSession } from "./app/session";
 import type { LoadedProject } from "./io/project-json";
 import { loadRecovery, type RecoveryView } from "./storage/db";
-import { applyLocale, readLocale, type Locale } from "./ui/i18n";
+import { loadLocale, readLocale, type Locale } from "./ui/i18n";
 import { watchForUpdate } from "./pwa/register";
 import { App } from "./ui-react/App";
 
@@ -42,26 +42,26 @@ function mount(boot?: WorkspaceBoot): void {
       <App
         workspace={current}
         onLocaleChange={(locale: Locale, reopen) => {
-          applyLocale(locale);
-          const taken = current?.handoff();
-          const next: WorkspaceBoot = {};
-          if (taken) {
-            next.sessions = taken.sessions;
-            next.activeIndex = taken.activeIndex;
-            next.toolId = taken.toolId;
-          }
-          if (reopen) next.reopen = reopen;
-          mount(next);
+          void loadLocale(locale).then(() => {
+            const taken = current?.handoff();
+            const next: WorkspaceBoot = {};
+            if (taken) {
+              next.sessions = taken.sessions;
+              next.activeIndex = taken.activeIndex;
+              next.toolId = taken.toolId;
+            }
+            if (reopen) next.reopen = reopen;
+            mount(next);
+          });
         }}
       />
     </StrictMode>,
   );
 }
 
-applyLocale(readLocale());
 watchForUpdate(() => current?.persistForUpdate() ?? Promise.resolve());
-void loadRecovery()
-  .then((recovered) => {
+void Promise.all([loadRecovery().catch(() => null), loadLocale(readLocale())])
+  .then(([recovered]) => {
     if (!recovered) {
       mount();
       return;

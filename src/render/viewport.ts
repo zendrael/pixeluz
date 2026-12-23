@@ -4,7 +4,8 @@ import { consumeWheelPinch, wheelDeltaPixels, wheelPanDelta, zoomFromPinch } fro
 import { sliceKeyAt } from "../domain/slices";
 import { placePixel } from "../domain/symmetry";
 import { cloneImage } from "../domain/image-buffer";
-import { tintOnionImage } from "./composite";
+import { tintOnionImage, type OnionLayer } from "./composite";
+import { asImageData } from "./image-data";
 import { maskBounds } from "../domain/selection";
 import { hitTransformHandle, transformHandlePoints, type TransformHandle } from "../domain/transform-handles";
 import { textHandlePoints } from "../domain/text-handles";
@@ -34,12 +35,27 @@ type Gesture =
       startAngle: number;
     };
 
+type SelectionOverlay = {
+  mask: Uint8Array;
+  width: number;
+  height: number;
+  fill: HTMLCanvasElement;
+  /** Border cells as [x, y, sides] where sides is a top|bottom|left|right bitmask. */
+  edges: Int32Array;
+  bounds: ReturnType<typeof maskBounds>;
+};
+
+const TOP = 1;
+const BOTTOM = 2;
+const LEFT = 4;
+const RIGHT = 8;
+
 export class Viewport {
   private readonly canvas: HTMLCanvasElement;
   private readonly ctx: CanvasRenderingContext2D;
   private readonly spriteCanvas = document.createElement("canvas");
   private readonly previewCanvas = document.createElement("canvas");
-  private readonly onionCanvas = document.createElement("canvas");
+  private readonly floatCanvas = document.createElement("canvas");
   private readonly checker = document.createElement("canvas");
   private readonly observer: ResizeObserver;
   private pointers = new Map<number, { x: number; y: number; type: string }>();
@@ -51,6 +67,13 @@ export class Viewport {
   private cssHeight = 1;
   private wheelPinch = 0;
   private zoomSlack = 0;
+  private rect: DOMRect | null = null;
+  private dpr = 1;
+  private uploaded: ImageBuffer | null = null;
+  private readonly themeColors = new Map<string, string>();
+  private onionSource: readonly OnionLayer[] | null = null;
+  private onionCanvases: Array<{ canvas: HTMLCanvasElement; alpha: number }> = [];
+  private selectionCache: SelectionOverlay | null = null;
 
   constructor(
     host: HTMLElement,
@@ -72,7 +95,11 @@ export class Viewport {
     this.canvas.addEventListener("pointerup", (event) => this.onPointerUp(event));
     this.canvas.addEventListener("pointercancel", (event) => this.onPointerUp(event));
     this.canvas.addEventListener("lostpointercapture", (event) => this.onPointerUp(event));
+    this.canvas.addEventListener("pointerenter", () => {
+      this.rect = this.canvas.getBoundingClientRect();
+    });
     this.canvas.addEventListener("pointerleave", () => this.onHover(null));
+    this.resizeBackingStore();
     this.canvas.addEventListener("contextmenu", (event) => event.preventDefault());
     this.canvas.addEventListener("wheel", (event) => this.onWheel(event), { passive: false });
   }
@@ -86,41 +113,58 @@ export class Viewport {
   }
 
   draw(): void {
-    this.resizeBackingStore();
+    if (this.dpr !== (window.devicePixelRatio || 1)) this.resizeBackingStore();
     const doc = this.session.doc;
     const zoom = this.session.zoom;
     const panX = this.session.panX;
     const panY = this.session.panY;
-    this.ctx.setTransform(window.devicePixelRatio || 1, 0, 0, window.devicePixelRatio || 1, 0, 0);
+    this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     this.ctx.imageSmoothingEnabled = false;
     this.ctx.fillStyle = this.themeColor("--pixeluz-letterbox", "#212529");
     this.ctx.fillRect(0, 0, this.cssWidth, this.cssHeight);
-    this.paintBuffer(this.spriteCanvas, this.session.composite());
-    if (this.session.preview) this.paintBuffer(this.previewCanvas, this.session.preview);
+    const composite = this.session.composite();
+    if (composite !== this.uploaded) {
+      this.paintBuffer(this.spriteCanvas, composite);
+      this.uploaded = composite;
+    }
+    const preview = this.session.preview;
+    if (preview) this.paintBuffer(this.previewCanvas, preview);
+    const float = this.session.floating;
+    if (float) this.paintBuffer(this.floatCanvas, float.image);
     this.ensureChecker(doc.width, doc.height);
+    const onions = this.onionLayers();
     const destW = doc.width * zoom;
     const destH = doc.height * zoom;
     const span = this.tileSpan(destW, destH);
-    this.ctx.imageSmoothingEnabled = false;
     for (let tileY = span.y0; tileY <= span.y1; tileY++) {
       for (let tileX = span.x0; tileX <= span.x1; tileX++) {
         const x = panX + tileX * destW;
         const y = panY + tileY * destH;
-        this.ctx.imageSmoothingEnabled = false;
         this.ctx.drawImage(this.checker, x, y, destW, destH);
-        this.drawOnion(x, y, destW, destH);
-        this.ctx.imageSmoothingEnabled = false;
-        this.ctx.drawImage(this.spriteCanvas, x, y, destW, destH);
-        if (this.session.preview) {
-          this.ctx.imageSmoothingEnabled = false;
-          this.ctx.drawImage(this.previewCanvas, x, y, destW, destH);
+        for (const onion of onions) {
+          this.ctx.globalAlpha = onion.alpha;
+          this.ctx.drawImage(onion.canvas, x, y, destW, destH);
         }
-        this.drawFloating(panX + tileX * destW, panY + tileY * destH, zoom);
+        this.ctx.globalAlpha = 1;
+        this.ctx.drawImage(this.spriteCanvas, x, y, destW, destH);
+        if (preview) this.ctx.drawImage(this.previewCanvas, x, y, destW, destH);
+        if (float) {
+          this.ctx.drawImage(
+            this.floatCanvas,
+            Math.round(x + float.x * zoom),
+            Math.round(y + float.y * zoom),
+            float.image.width * zoom,
+            float.image.height * zoom,
+          );
+        }
       }
     }
     if (this.session.showPixelGrid) this.drawGrid(panX, panY, zoom);
-    this.drawSelection(panX, panY, zoom);
-    this.drawTransformHandles(panX, panY, zoom);
+    const selection = this.selectionOverlay();
+    if (selection) {
+      this.drawSelection(selection, panX, panY, zoom);
+      this.drawTransformHandles(selection, panX, panY, zoom);
+    }
     this.drawTextHandles(panX, panY, zoom);
     this.drawSlices(panX, panY, zoom);
   }
@@ -165,9 +209,12 @@ export class Viewport {
 
   private resizeBackingStore(): void {
     const rect = this.canvas.getBoundingClientRect();
+    this.rect = rect;
+    this.themeColors.clear();
     const width = Math.max(1, Math.floor(rect.width));
     const height = Math.max(1, Math.floor(rect.height));
     const dpr = window.devicePixelRatio || 1;
+    this.dpr = dpr;
     this.cssWidth = width;
     this.cssHeight = height;
     const bufferW = Math.max(1, Math.floor(width * dpr));
@@ -179,8 +226,11 @@ export class Viewport {
   }
 
   private themeColor(name: string, fallback: string): string {
-    const value = getComputedStyle(this.canvas).getPropertyValue(name).trim();
-    return value || fallback;
+    const cached = this.themeColors.get(name);
+    if (cached !== undefined) return cached;
+    const value = getComputedStyle(this.canvas).getPropertyValue(name).trim() || fallback;
+    this.themeColors.set(name, value);
+    return value;
   }
 
   private ensureChecker(width: number, height: number): void {
@@ -189,14 +239,23 @@ export class Viewport {
     this.checker.height = height;
     const context = this.checker.getContext("2d");
     if (!context) return;
-    const light = this.themeColor("--pixeluz-checker-a", "#ffffff");
-    const dark = this.themeColor("--pixeluz-checker-b", "#cfd4da");
+    context.fillStyle = this.themeColor("--pixeluz-checker-a", "#ffffff");
+    context.fillRect(0, 0, 1, 1);
+    context.fillStyle = this.themeColor("--pixeluz-checker-b", "#cfd4da");
+    context.fillRect(1, 0, 1, 1);
+    const swatch = context.getImageData(0, 0, 2, 1).data;
+    const image = context.createImageData(width, height);
     for (let y = 0; y < height; y++) {
       for (let x = 0; x < width; x++) {
-        context.fillStyle = (x + y) % 2 === 0 ? light : dark;
-        context.fillRect(x, y, 1, 1);
+        const from = ((x + y) % 2) * 4;
+        const to = (y * width + x) * 4;
+        image.data[to] = swatch[from] ?? 0;
+        image.data[to + 1] = swatch[from + 1] ?? 0;
+        image.data[to + 2] = swatch[from + 2] ?? 0;
+        image.data[to + 3] = 255;
       }
     }
+    context.putImageData(image, 0, 0);
   }
 
   private paintBuffer(target: HTMLCanvasElement, image: ImageBuffer): void {
@@ -206,7 +265,7 @@ export class Viewport {
     }
     const context = target.getContext("2d");
     if (!context) return;
-    context.putImageData(new ImageData(new Uint8ClampedArray(image.data), image.width, image.height), 0, 0);
+    context.putImageData(asImageData(image), 0, 0);
   }
 
   private drawGrid(panX: number, panY: number, zoom: number): void {
@@ -236,15 +295,16 @@ export class Viewport {
     this.ctx.stroke();
   }
 
-  private drawOnion(x: number, y: number, destW: number, destH: number): void {
-    for (const layer of this.session.onionLayers()) {
-      this.paintBuffer(this.onionCanvas, tintOnionImage(layer.image, layer.tint));
-      this.ctx.save();
-      this.ctx.globalAlpha = layer.alpha;
-      this.ctx.imageSmoothingEnabled = false;
-      this.ctx.drawImage(this.onionCanvas, x, y, destW, destH);
-      this.ctx.restore();
-    }
+  private onionLayers(): Array<{ canvas: HTMLCanvasElement; alpha: number }> {
+    const layers = this.session.onionLayers();
+    if (layers === this.onionSource) return this.onionCanvases;
+    this.onionSource = layers;
+    this.onionCanvases = layers.map((layer, index) => {
+      const canvas = this.onionCanvases[index]?.canvas ?? document.createElement("canvas");
+      this.paintBuffer(canvas, tintOnionImage(layer.image, layer.tint));
+      return { canvas, alpha: layer.alpha };
+    });
+    return this.onionCanvases;
   }
 
   private tileSpan(destW: number, destH: number): { x0: number; x1: number; y0: number; y1: number } {
@@ -264,50 +324,64 @@ export class Viewport {
     };
   }
 
-  private drawFloating(panX: number, panY: number, zoom: number): void {
-    const float = this.session.floating;
-    if (!float) return;
-    this.paintBuffer(this.previewCanvas, float.image);
-    this.ctx.imageSmoothingEnabled = false;
-    this.ctx.drawImage(
-      this.previewCanvas,
-      Math.round(panX + float.x * zoom),
-      Math.round(panY + float.y * zoom),
-      float.image.width * zoom,
-      float.image.height * zoom,
-    );
+  private selectionOverlay(): SelectionOverlay | null {
+    const mask = this.session.selection;
+    const { width, height } = this.session.doc;
+    if (!mask || mask.length !== width * height) return null;
+    const cached = this.selectionCache;
+    if (cached && cached.mask === mask && cached.width === width && cached.height === height) return cached;
+    const fill = document.createElement("canvas");
+    fill.width = width;
+    fill.height = height;
+    const context = fill.getContext("2d");
+    const image = context?.createImageData(width, height);
+    const edges: number[] = [];
+    for (let y = 0; y < height; y += 1) {
+      for (let x = 0; x < width; x += 1) {
+        const index = y * width + x;
+        if (mask[index] !== 1) continue;
+        if (image) {
+          image.data[index * 4] = 110;
+          image.data[index * 4 + 1] = 168;
+          image.data[index * 4 + 2] = 254;
+          image.data[index * 4 + 3] = 115;
+        }
+        let sides = 0;
+        if (y === 0 || mask[index - width] !== 1) sides |= TOP;
+        if (y === height - 1 || mask[index + width] !== 1) sides |= BOTTOM;
+        if (x === 0 || mask[index - 1] !== 1) sides |= LEFT;
+        if (x === width - 1 || mask[index + 1] !== 1) sides |= RIGHT;
+        if (sides !== 0) edges.push(x, y, sides);
+      }
+    }
+    if (context && image) context.putImageData(image, 0, 0);
+    this.selectionCache = { mask, width, height, fill, edges: Int32Array.from(edges), bounds: maskBounds(mask, width, height) };
+    return this.selectionCache;
   }
 
-  private drawSelection(panX: number, panY: number, zoom: number): void {
-    const mask = this.session.selection;
-    const doc = this.session.doc;
-    if (!mask || mask.length !== doc.width * doc.height) return;
-    const band = Math.max(2, Math.min(4, Math.round(zoom / 4) || 2));
-    for (let y = 0; y < doc.height; y += 1) {
-      for (let x = 0; x < doc.width; x += 1) {
-        if (mask[y * doc.width + x] !== 1) continue;
+  private drawSelection(overlay: SelectionOverlay, panX: number, panY: number, zoom: number): void {
+    this.ctx.drawImage(overlay.fill, panX, panY, overlay.width * zoom, overlay.height * zoom);
+    const band = Math.min(Math.max(2, Math.min(4, Math.round(zoom / 4) || 2)), zoom);
+    const edges = overlay.edges;
+    for (const shade of [0, 1]) {
+      this.ctx.fillStyle = shade === 0 ? "#ffffff" : "#111111";
+      for (let index = 0; index < edges.length; index += 3) {
+        const x = edges[index]!;
+        const y = edges[index + 1]!;
+        if ((x + y) % 2 !== shade) continue;
+        const sides = edges[index + 2]!;
         const px = Math.round(panX + x * zoom);
         const py = Math.round(panY + y * zoom);
-        this.ctx.fillStyle = "rgba(110, 168, 254, 0.45)";
-        this.ctx.fillRect(px, py, zoom, zoom);
-        const top = y === 0 || mask[(y - 1) * doc.width + x] !== 1;
-        const bottom = y === doc.height - 1 || mask[(y + 1) * doc.width + x] !== 1;
-        const left = x === 0 || mask[y * doc.width + x - 1] !== 1;
-        const right = x === doc.width - 1 || mask[y * doc.width + x + 1] !== 1;
-        if (!top && !bottom && !left && !right) continue;
-        this.ctx.fillStyle = (x + y) % 2 === 0 ? "#ffffff" : "#111111";
-        if (top) this.ctx.fillRect(px, py, zoom, Math.min(band, zoom));
-        if (bottom) this.ctx.fillRect(px, py + Math.max(0, zoom - band), zoom, Math.min(band, zoom));
-        if (left) this.ctx.fillRect(px, py, Math.min(band, zoom), zoom);
-        if (right) this.ctx.fillRect(px + Math.max(0, zoom - band), py, Math.min(band, zoom), zoom);
+        if (sides & TOP) this.ctx.fillRect(px, py, zoom, band);
+        if (sides & BOTTOM) this.ctx.fillRect(px, py + zoom - band, zoom, band);
+        if (sides & LEFT) this.ctx.fillRect(px, py, band, zoom);
+        if (sides & RIGHT) this.ctx.fillRect(px + zoom - band, py, band, zoom);
       }
     }
   }
 
-  private drawTransformHandles(panX: number, panY: number, zoom: number): void {
-    const mask = this.session.selection;
-    if (!mask) return;
-    const bounds = maskBounds(mask, this.session.doc.width, this.session.doc.height);
+  private drawTransformHandles(overlay: SelectionOverlay, panX: number, panY: number, zoom: number): void {
+    const bounds = overlay.bounds;
     if (!bounds) return;
     const handles = transformHandlePoints(bounds, panX, panY, zoom);
     const box = handles.filter((handle) => handle.id !== "rotate");
@@ -452,6 +526,7 @@ export class Viewport {
 
   private onPointerDown(event: PointerEvent): void {
     if (event.button > 2) return;
+    this.rect = this.canvas.getBoundingClientRect();
     this.rememberPen(event);
     if (event.pointerType === "pen") this.releaseTouch();
     if (palmBlocksTouch(event.pointerType, this.penDown(), this.penSeenAt, event.timeStamp)) {
@@ -601,7 +676,7 @@ export class Viewport {
   }
 
   private canvasPoint(clientX: number, clientY: number): { x: number; y: number } {
-    const rect = this.canvas.getBoundingClientRect();
+    const rect = this.rect ?? (this.rect = this.canvas.getBoundingClientRect());
     return { x: clientX - rect.left, y: clientY - rect.top };
   }
 

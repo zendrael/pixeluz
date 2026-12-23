@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { ProjectSummary } from "@/storage/db";
 import { Button } from "@/components/ui/button";
 import {
@@ -9,17 +9,20 @@ import {
 } from "@/components/ui/dialog";
 import { text } from "@/ui/i18n";
 import { useDialogs } from "@/ui-react/dialogs/dialog-context";
-import { useWorkspace } from "@/ui-react/workspace-context";
+import { useWorkspaceApi } from "@/ui-react/workspace-context";
 
 export function OpenDialog() {
   const { open, closeDialog } = useDialogs();
-  const { workspace, revision } = useWorkspace();
+  const workspace = useWorkspaceApi();
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
 
-  useEffect(() => {
-    if (open !== "open") return;
+  const refresh = useCallback(() => {
     void workspace.listStoredProjects().then(setProjects).catch(() => setProjects([]));
-  }, [open, workspace, revision]);
+  }, [workspace]);
+
+  useEffect(() => {
+    if (open === "open") refresh();
+  }, [open, refresh]);
 
   return (
     <Dialog open={open === "open"} onOpenChange={(next) => !next && closeDialog()}>
@@ -59,7 +62,7 @@ export function OpenDialog() {
                   type="button"
                   size="xs"
                   variant="outline"
-                  onClick={() => void workspace.removeStored(project.id)}
+                  onClick={() => void workspace.removeStored(project.id).then(refresh)}
                 >
                   {text.deleteStored}
                 </Button>

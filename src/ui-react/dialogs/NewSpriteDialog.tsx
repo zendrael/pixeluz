@@ -11,11 +11,11 @@ import {
 import { Input } from "@/components/ui/input";
 import { text } from "@/ui/i18n";
 import { useDialogs } from "@/ui-react/dialogs/dialog-context";
-import { useWorkspace } from "@/ui-react/workspace-context";
+import { useWorkspaceApi } from "@/ui-react/workspace-context";
 
 export function NewSpriteDialog() {
   const { open, closeDialog } = useDialogs();
-  const { workspace } = useWorkspace();
+  const workspace = useWorkspaceApi();
   const [width, setWidth] = useState(32);
   const [height, setHeight] = useState(32);
 

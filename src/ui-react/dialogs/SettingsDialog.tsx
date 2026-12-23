@@ -10,7 +10,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { applyLocale, currentLocale, isLocale, text, type Locale } from "@/ui/i18n";
+import { currentLocale, isLocale, text, type Locale } from "@/ui/i18n";
 import { useDialogs } from "@/ui-react/dialogs/dialog-context";
 import { useWorkspace } from "@/ui-react/workspace-context";
 
@@ -58,7 +58,6 @@ export function SettingsDialog({ onLocaleChange }: SettingsDialogProps) {
               onChange={(event) => {
                 const value = event.target.value;
                 if (!isLocale(value)) return;
-                applyLocale(value);
                 onLocaleChange(value, "settings");
               }}
             >

@@ -9,11 +9,11 @@ import {
 } from "@/components/ui/dialog";
 import { text } from "@/ui/i18n";
 import { useDialogs } from "@/ui-react/dialogs/dialog-context";
-import { useWorkspace } from "@/ui-react/workspace-context";
+import { useWorkspaceApi } from "@/ui-react/workspace-context";
 
 export function VideoExportDialog() {
   const { open, closeDialog } = useDialogs();
-  const { workspace } = useWorkspace();
+  const workspace = useWorkspaceApi();
   const [scale, setScale] = useState<1 | 2 | 4 | 8>(4);
 
   return (

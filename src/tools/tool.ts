@@ -1,6 +1,7 @@
 import type { BayerSize, BrushShape, BucketFill, GradientKind, InkId, SelectMode, SymmetryMode, TileMode } from "../domain/draw-options";
 import { isPaintable } from "../domain/sprite";
 import type { ImageBuffer, PixelChange, Rgba, SpriteDocument } from "../domain/types";
+import type { Region } from "../render/composite";
 
 export interface EditorApi {
   readonly doc: SpriteDocument;
@@ -36,7 +37,7 @@ export interface EditorApi {
   liftSelection(keepSource: boolean): boolean;
   moveFloating(dx: number, dy: number): boolean;
   stampFloating(): boolean;
-  invalidateCanvas(): void;
+  invalidateCanvas(region?: Region): void;
   setView(zoom: number, panX: number, panY: number): void;
   zoomAt(canvasX: number, canvasY: number, direction: 1 | -1): void;
   panBy(dx: number, dy: number): void;

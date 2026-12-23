@@ -2,12 +2,14 @@ import { TOOL_META } from "@/tools/catalog";
 import { formatChord } from "@/input/shortcuts";
 import { text } from "@/ui/i18n";
 import { toolIcon } from "@/ui-react/icons";
-import { useWorkspace } from "@/ui-react/workspace-context";
+import { useWorkspaceApi, useWorkspaceSelector } from "@/ui-react/workspace-context";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 export function ToolsPanel({ horizontal = false }: { horizontal?: boolean }) {
-  const { workspace, tool } = useWorkspace();
+  const workspace = useWorkspaceApi();
+  const tool = useWorkspaceSelector((ws) => ws.tool);
+  const bindings = useWorkspaceSelector((ws) => ws.bindings);
 
   return (
     <nav
@@ -22,7 +24,7 @@ export function ToolsPanel({ horizontal = false }: { horizontal?: boolean }) {
       {TOOL_META.map((meta) => {
         const Icon = toolIcon(meta.id);
         const label = text[meta.labelKey];
-        const hint = formatChord(workspace.bindings[meta.id]);
+        const hint = formatChord(bindings[meta.id]);
         const active = tool.id === meta.id;
         return (
           <Button

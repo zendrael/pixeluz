@@ -3,7 +3,7 @@ import { createImage, setPixel } from "../domain/image-buffer";
 import { createSprite } from "../domain/factory";
 import { findCel } from "../domain/sprite";
 import type { BlendMode, Rgba } from "../domain/types";
-import { compositeFrame, compositeOnionView, readPixel } from "./composite";
+import { compositeFrame, compositeOnionView, compositeRegion, readPixel } from "./composite";
 import { EditorSession } from "../app/session";
 
 /** Blue over red, both opaque. Literals from the channel/HSL formulas, not from blendRgb. */
@@ -144,5 +144,26 @@ describe("compositeOnionView", () => {
     const view = compositeOnionView(session.composite(), session.onionLayers());
     expect(readPixel(session.composite(), 0, 0)?.a).toBe(0);
     expect(readPixel(view, 0, 0)?.a).toBeGreaterThan(0);
+  });
+});
+
+describe("compositeRegion", () => {
+  it("refreshes only the rectangle and matches a full composite there", () => {
+    const doc = createSprite(6, 6, "region");
+    const top = createImage(6, 6);
+    doc.layers.push({ id: "top", name: "Top", kind: "image", opacity: 128, blendMode: "multiply", visible: true, locked: false, parentId: null });
+    doc.cels.push({ layerId: "top", frameId: doc.frames[0]!.id, image: top, x: 1, y: 0, opacity: 255 });
+    const bottom = findCel(doc, doc.layers[0]!.id, doc.frames[0]!.id)!.image;
+    setPixel(bottom, 2, 2, { r: 200, g: 100, b: 50, a: 255 });
+    const out = compositeFrame(doc, doc.frames[0]!.id);
+    setPixel(bottom, 3, 3, { r: 10, g: 20, b: 30, a: 255 });
+    setPixel(top, 2, 3, { r: 0, g: 255, b: 0, a: 200 });
+    setPixel(bottom, 5, 5, { r: 255, g: 255, b: 255, a: 255 });
+    compositeRegion(out, doc, doc.frames[0]!.id, {}, { x0: 2, y0: 2, x1: 5, y1: 5 });
+    const full = compositeFrame(doc, doc.frames[0]!.id);
+    for (let y = 2; y < 5; y += 1) {
+      for (let x = 2; x < 5; x += 1) expect(readPixel(out, x, y)).toEqual(readPixel(full, x, y));
+    }
+    expect(readPixel(out, 5, 5)?.a).toBe(0);
   });
 });

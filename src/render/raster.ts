@@ -1,5 +1,5 @@
 import { getPixel, setPixel } from "../domain/image-buffer";
-import { rgbaEqual, rgbaWithinTolerance } from "../domain/color";
+import { rgbaEqual } from "../domain/color";
 import type { ImageBuffer, PixelChange, Rgba } from "../domain/types";
 import { bayerValue } from "./bayer";
 
@@ -209,50 +209,66 @@ export function constrainSquare(x0: number, y0: number, x1: number, y1: number):
   return [x0 + sx * side, y0 + sy * side];
 }
 
-export function floodMask(image: ImageBuffer, x: number, y: number, tolerance = 0): Uint8Array | null {
-  const target = getPixel(image, x, y);
-  if (!target) return null;
+/**
+ * 4-connected walk from (x, y) over pixels within `tolerance` of the start color. `visit` runs once
+ * per matching pixel index and may recolor that pixel; neighbors are tested against their own color.
+ */
+function floodWalk(image: ImageBuffer, x: number, y: number, tolerance: number, visit: (index: number) => void): void {
+  const { width, height, data } = image;
+  if (x < 0 || y < 0 || x >= width || y >= height) return;
   const limit = Math.max(0, Math.min(255, Math.round(tolerance)));
+  const start = (y * width + x) * 4;
+  const tr = data[start] ?? 0;
+  const tg = data[start + 1] ?? 0;
+  const tb = data[start + 2] ?? 0;
+  const ta = data[start + 3] ?? 0;
+  const seen = new Uint8Array(width * height);
+  const stack = new Int32Array(width * height);
+  let top = 0;
+  stack[top++] = y * width + x;
+  seen[y * width + x] = 1;
+  while (top > 0) {
+    const index = stack[--top]!;
+    const offset = index * 4;
+    if (
+      Math.abs((data[offset] ?? 0) - tr) > limit ||
+      Math.abs((data[offset + 1] ?? 0) - tg) > limit ||
+      Math.abs((data[offset + 2] ?? 0) - tb) > limit ||
+      Math.abs((data[offset + 3] ?? 0) - ta) > limit
+    ) continue;
+    visit(index);
+    const cx = index % width;
+    if (cx + 1 < width && !seen[index + 1]) { seen[index + 1] = 1; stack[top++] = index + 1; }
+    if (cx > 0 && !seen[index - 1]) { seen[index - 1] = 1; stack[top++] = index - 1; }
+    if (index + width < width * height && !seen[index + width]) { seen[index + width] = 1; stack[top++] = index + width; }
+    if (index >= width && !seen[index - width]) { seen[index - width] = 1; stack[top++] = index - width; }
+  }
+}
+
+export function floodMask(image: ImageBuffer, x: number, y: number, tolerance = 0): Uint8Array | null {
   const mask = new Uint8Array(image.width * image.height);
-  const stack: Array<[number, number]> = [[x, y]];
   let any = false;
-  while (stack.length > 0) {
-    const next = stack.pop();
-    if (!next) break;
-    const [cx, cy] = next;
-    if (cx < 0 || cy < 0 || cx >= image.width || cy >= image.height) continue;
-    const index = cy * image.width + cx;
-    if (mask[index]) continue;
-    const current = getPixel(image, cx, cy);
-    if (!current || !rgbaWithinTolerance(current, target, limit)) continue;
+  floodWalk(image, x, y, tolerance, (index) => {
     mask[index] = 1;
     any = true;
-    stack.push([cx + 1, cy], [cx - 1, cy], [cx, cy + 1], [cx, cy - 1]);
-  }
+  });
   return any ? mask : null;
 }
 
 export function floodFill(image: ImageBuffer, x: number, y: number, color: Rgba, tolerance = 0): PixelChange[] {
   const target = getPixel(image, x, y);
   if (!target || rgbaEqual(target, color)) return [];
-  const limit = Math.max(0, Math.min(255, Math.round(tolerance)));
-  const seen = new Uint8Array(image.width * image.height);
   const changes: PixelChange[] = [];
-  const stack: Array<[number, number]> = [[x, y]];
-  while (stack.length > 0) {
-    const next = stack.pop();
-    if (!next) break;
-    const [cx, cy] = next;
-    if (cx < 0 || cy < 0 || cx >= image.width || cy >= image.height) continue;
-    const index = cy * image.width + cx;
-    if (seen[index]) continue;
-    seen[index] = 1;
-    const current = getPixel(image, cx, cy);
-    if (!current || !rgbaWithinTolerance(current, target, limit)) continue;
-    setPixel(image, cx, cy, color);
-    changes.push({ x: cx, y: cy, before: { ...current }, after: { ...color } });
-    stack.push([cx + 1, cy], [cx - 1, cy], [cx, cy + 1], [cx, cy - 1]);
-  }
+  const data = image.data;
+  floodWalk(image, x, y, tolerance, (index) => {
+    const offset = index * 4;
+    const before = { r: data[offset] ?? 0, g: data[offset + 1] ?? 0, b: data[offset + 2] ?? 0, a: data[offset + 3] ?? 0 };
+    data[offset] = color.r;
+    data[offset + 1] = color.g;
+    data[offset + 2] = color.b;
+    data[offset + 3] = color.a;
+    changes.push({ x: index % image.width, y: Math.floor(index / image.width), before, after: color });
+  });
   return changes;
 }
 
@@ -266,28 +282,16 @@ export function floodFillDither(
   bayer: 2 | 4 | 8,
   tolerance = 0,
 ): PixelChange[] {
-  const target = getPixel(image, x, y);
-  if (!target) return [];
-  const limit = Math.max(0, Math.min(255, Math.round(tolerance)));
   const threshold = (bayer * bayer) / 2;
-  const seen = new Uint8Array(image.width * image.height);
   const changes: PixelChange[] = [];
-  const stack: Array<[number, number]> = [[x, y]];
-  while (stack.length > 0) {
-    const next = stack.pop();
-    if (!next) break;
-    const [cx, cy] = next;
-    if (cx < 0 || cy < 0 || cx >= image.width || cy >= image.height) continue;
-    const index = cy * image.width + cx;
-    if (seen[index]) continue;
-    seen[index] = 1;
+  floodWalk(image, x, y, tolerance, (index) => {
+    const cx = index % image.width;
+    const cy = Math.floor(index / image.width);
     const current = getPixel(image, cx, cy);
-    if (!current || !rgbaWithinTolerance(current, target, limit)) continue;
     const color = bayerValue(bayer, cx, cy) < threshold ? fg : bg;
-    stack.push([cx + 1, cy], [cx - 1, cy], [cx, cy + 1], [cx, cy - 1]);
-    if (rgbaEqual(current, color)) continue;
+    if (!current || rgbaEqual(current, color)) return;
     setPixel(image, cx, cy, color);
-    changes.push({ x: cx, y: cy, before: { ...current }, after: { ...color } });
-  }
+    changes.push({ x: cx, y: cy, before: current, after: { ...color } });
+  });
   return changes;
 }

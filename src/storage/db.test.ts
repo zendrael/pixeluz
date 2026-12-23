@@ -47,6 +47,18 @@ describe("armazenamento", () => {
     expect(cel && getPixel(cel.image, 0, 0)).toEqual(red);
   });
 
+  it("aceita o JSON já serializado no projeto e na recuperação", async () => {
+    const saved = project("Pronto", true);
+    const { serializeProject } = await import("../io/project-json");
+    const json = serializeProject(saved);
+    await saveProject(saved, json);
+    await saveRecovery([json], 0);
+    expect((await loadProject(saved.sprite.id)).sprite.name).toBe("Pronto");
+    const recovery = await loadRecovery();
+    const cel = findCel(recovery!.projects[0]!.sprite, saved.sprite.layers[0]!.id, saved.sprite.frames[0]!.id);
+    expect(cel && getPixel(cel.image, 0, 0)).toEqual(red);
+  });
+
   it("recupera o quadro ativo e o onion de cada aba", async () => {
     const first = project("Um");
     await saveRecovery([first], 0, [

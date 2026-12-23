@@ -1,4 +1,3 @@
-import { findLayer } from "../domain/sprite";
 import { rasterizeTiles } from "../domain/tiles";
 import type { BlendMode, ImageBuffer, Layer, Rgba, SpriteDocument } from "../domain/types";
 import { createImage } from "../domain/image-buffer";
@@ -28,7 +27,10 @@ function blendPixel(
   const dg = dst[dstIndex + 1] ?? 0;
   const db = dst[dstIndex + 2] ?? 0;
   const da = dst[dstIndex + 3] ?? 0;
-  const [mr, mg, mb] = mode === "normal" ? [sr, sg, sb] : blendRgb(mode, sr, sg, sb, dr, dg, db);
+  let mr = sr;
+  let mg = sg;
+  let mb = sb;
+  if (mode !== "normal") [mr, mg, mb] = blendRgb(mode, sr, sg, sb, dr, dg, db);
   const dstA = da / 255;
   const outA = srcA + dstA * (1 - srcA);
   if (outA <= 0.0001) {
@@ -45,73 +47,86 @@ function blendPixel(
   dst[dstIndex + 3] = Math.round(outA * 255);
 }
 
-function blit(dst: ImageBuffer, src: ImageBuffer, ox: number, oy: number, opacity: number, mode: BlendMode): void {
-  for (let y = 0; y < src.height; y++) {
-    const dy = y + oy;
-    if (dy < 0 || dy >= dst.height) continue;
-    for (let x = 0; x < src.width; x++) {
-      const dx = x + ox;
-      if (dx < 0 || dx >= dst.width) continue;
-      const srcIndex = (y * src.width + x) * 4;
-      const alpha = src.data[srcIndex + 3] ?? 0;
+/** Half-open pixel rectangle: x0 ≤ x < x1, y0 ≤ y < y1. */
+export type Region = { x0: number; y0: number; x1: number; y1: number };
+
+function blit(dst: ImageBuffer, src: ImageBuffer, ox: number, oy: number, opacity: number, mode: BlendMode, region: Region): void {
+  const yStart = Math.max(0, region.y0 - oy);
+  const yEnd = Math.min(src.height, region.y1 - oy);
+  const xStart = Math.max(0, region.x0 - ox);
+  const xEnd = Math.min(src.width, region.x1 - ox);
+  const source = src.data;
+  for (let y = yStart; y < yEnd; y++) {
+    const rowSrc = y * src.width;
+    const rowDst = (y + oy) * dst.width + ox;
+    for (let x = xStart; x < xEnd; x++) {
+      const srcIndex = (rowSrc + x) * 4;
+      const alpha = source[srcIndex + 3] ?? 0;
       if (alpha === 0) continue;
-      blendPixel(
-        dst.data,
-        (dy * dst.width + dx) * 4,
-        src.data[srcIndex] ?? 0,
-        src.data[srcIndex + 1] ?? 0,
-        src.data[srcIndex + 2] ?? 0,
-        alpha,
-        opacity,
-        mode,
-      );
+      blendPixel(dst.data, (rowDst + x) * 4, source[srcIndex] ?? 0, source[srcIndex + 1] ?? 0, source[srcIndex + 2] ?? 0, alpha, opacity, mode);
     }
   }
 }
 
 export function compositeFrame(doc: SpriteDocument, frameId: string, options: CompositeOptions = {}): ImageBuffer {
   const out = createImage(doc.width, doc.height);
-  for (const layer of doc.layers) {
-    if (options.layerId && layer.id !== options.layerId) continue;
-    if (options.layerIds && !options.layerIds.includes(layer.id)) continue;
-    if (!layerContributes(doc, layer, options.references === true)) continue;
-    const cel = doc.cels.find((item) => item.layerId === layer.id && item.frameId === frameId);
-    if (!cel || cel.opacity <= 0) continue;
-    const opacity = Math.round((stackOpacity(doc, layer) * cel.opacity) / 255);
-    if (layer.kind === "tilemap") {
-      const tileset = doc.tilesets.find((item) => item.id === layer.tilesetId);
-      if (!tileset || !cel.tiles) continue;
-      blit(out, rasterizeTiles(doc, tileset, cel.tiles), cel.x, cel.y, opacity, layer.blendMode);
-      continue;
-    }
-    blit(out, cel.image, cel.x, cel.y, opacity, layer.blendMode);
-  }
+  compositeInto(out, doc, frameId, options, { x0: 0, y0: 0, x1: doc.width, y1: doc.height });
   return out;
 }
 
-function layerContributes(doc: SpriteDocument, layer: Layer, references: boolean): boolean {
+/** Recomposites `region` of `out` in place; pixels outside it are left untouched. */
+export function compositeRegion(out: ImageBuffer, doc: SpriteDocument, frameId: string, options: CompositeOptions, region: Region): void {
+  const clipped = {
+    x0: Math.max(0, region.x0),
+    y0: Math.max(0, region.y0),
+    x1: Math.min(out.width, region.x1),
+    y1: Math.min(out.height, region.y1),
+  };
+  if (clipped.x0 >= clipped.x1 || clipped.y0 >= clipped.y1) return;
+  for (let y = clipped.y0; y < clipped.y1; y++) out.data.fill(0, (y * out.width + clipped.x0) * 4, (y * out.width + clipped.x1) * 4);
+  compositeInto(out, doc, frameId, options, clipped);
+}
+
+function compositeInto(out: ImageBuffer, doc: SpriteDocument, frameId: string, options: CompositeOptions, region: Region): void {
+  const cels = new Map<string, SpriteDocument["cels"][number]>();
+  for (const cel of doc.cels) if (cel.frameId === frameId && !cels.has(cel.layerId)) cels.set(cel.layerId, cel);
+  const layers = new Map<string, Layer>();
+  for (const layer of doc.layers) layers.set(layer.id, layer);
+  for (const layer of doc.layers) {
+    if (options.layerId && layer.id !== options.layerId) continue;
+    if (options.layerIds && !options.layerIds.includes(layer.id)) continue;
+    const cel = cels.get(layer.id);
+    if (!cel || cel.opacity <= 0) continue;
+    if (!layerContributes(layers, layer, options.references === true)) continue;
+    const opacity = Math.round((stackOpacity(layers, layer) * cel.opacity) / 255);
+    if (layer.kind === "tilemap") {
+      const tileset = doc.tilesets.find((item) => item.id === layer.tilesetId);
+      if (!tileset || !cel.tiles) continue;
+      blit(out, rasterizeTiles(doc, tileset, cel.tiles), cel.x, cel.y, opacity, layer.blendMode, region);
+      continue;
+    }
+    blit(out, cel.image, cel.x, cel.y, opacity, layer.blendMode, region);
+  }
+}
+
+function layerContributes(layers: ReadonlyMap<string, Layer>, layer: Layer, references: boolean): boolean {
   if (layer.kind === "group") return false;
   if (layer.kind === "tilemap" && !layer.tilesetId) return false;
   if (layer.kind === "reference" && !references) return false;
   let current: Layer | undefined = layer;
-  const seen = new Set<string>();
-  while (current) {
-    if (seen.has(current.id) || !current.visible || current.opacity <= 0) return false;
-    seen.add(current.id);
-    current = current.parentId ? findLayer(doc, current.parentId) : undefined;
+  for (let depth = 0; current; depth++) {
+    if (depth > layers.size || !current.visible || current.opacity <= 0) return false;
+    current = current.parentId ? layers.get(current.parentId) : undefined;
   }
   return true;
 }
 
-function stackOpacity(doc: SpriteDocument, layer: Layer): number {
+function stackOpacity(layers: ReadonlyMap<string, Layer>, layer: Layer): number {
   let value = 255;
   let current: Layer | undefined = layer;
-  const seen = new Set<string>();
-  while (current) {
-    if (seen.has(current.id)) break;
-    seen.add(current.id);
+  for (let depth = 0; current && depth <= layers.size; depth++) {
     value = Math.round((value * current.opacity) / 255);
-    current = current.parentId ? findLayer(doc, current.parentId) : undefined;
+    current = current.parentId ? layers.get(current.parentId) : undefined;
   }
   return value;
 }

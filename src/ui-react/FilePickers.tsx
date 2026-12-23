@@ -1,10 +1,10 @@
 import { useEffect, useRef } from "react";
 import { fileInputAccept, OPEN_FILE_TYPES, PALETTE_FILE_TYPES } from "@/io/files";
-import { useWorkspace } from "@/ui-react/workspace-context";
+import { useWorkspaceApi } from "@/ui-react/workspace-context";
 
 /** Hidden file inputs for browsers without File System Access API. */
 export function FilePickers() {
-  const { workspace } = useWorkspace();
+  const workspace = useWorkspaceApi();
   const openRef = useRef<HTMLInputElement>(null);
   const paletteRef = useRef<HTMLInputElement>(null);
 

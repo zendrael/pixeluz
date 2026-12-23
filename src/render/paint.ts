@@ -8,6 +8,7 @@ import { placePixel, symmetricPoints } from "../domain/symmetry";
 import type { ColorMode, ImageBuffer, PixelChange, Rgba } from "../domain/types";
 import { bayerValue } from "./bayer";
 import { pixelPerfectPoints } from "./pixel-perfect";
+import type { Region } from "./composite";
 
 export interface CoverSettings {
   width: number;
@@ -53,6 +54,7 @@ export function paintStroke(
   points: Array<[number, number]>,
   settings: PaintSettings,
   existing: Map<string, PixelChange>,
+  bounds?: Region,
 ): void {
   const centers =
     settings.pixelPerfect && settings.brushSize <= 1 && settings.brushShape === "square"
@@ -69,6 +71,12 @@ export function paintStroke(
     if (!after || (after.r === before.r && after.g === before.g && after.b === before.b && after.a === before.a)) continue;
     setPixel(image, pixel.x, pixel.y, after);
     existing.set(key, { x: pixel.x, y: pixel.y, before: { ...before }, after: { ...after } });
+    if (bounds) {
+      bounds.x0 = Math.min(bounds.x0, pixel.x);
+      bounds.y0 = Math.min(bounds.y0, pixel.y);
+      bounds.x1 = Math.max(bounds.x1, pixel.x + 1);
+      bounds.y1 = Math.max(bounds.y1, pixel.y + 1);
+    }
   }
 }
 

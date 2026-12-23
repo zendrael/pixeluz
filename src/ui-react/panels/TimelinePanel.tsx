@@ -35,6 +35,8 @@ import { cn } from "@/lib/utils";
 
 type CelMenuState = { x: number; y: number; frameIndex: number; layerId: string };
 
+const drawnThumbs = new WeakMap<HTMLCanvasElement, string>();
+
 export function TimelinePanel() {
   const { workspace, session, revision } = useWorkspace();
   const { openDialog } = useDialogs();
@@ -64,9 +66,13 @@ export function TimelinePanel() {
     for (const canvas of host.querySelectorAll<HTMLCanvasElement>("canvas.frame-thumb")) {
       const frameId = canvas.dataset.frameId;
       const layerId = canvas.dataset.layerId;
-      if (frameId && layerId) drawThumb(canvas, doc, frameId, layerId);
+      if (!frameId || !layerId) continue;
+      const stamp = `${doc.id}:${doc.width}x${doc.height}:${session.thumbStamp(layerId, frameId)}`;
+      if (drawnThumbs.get(canvas) === stamp) continue;
+      drawThumb(canvas, doc, frameId, layerId);
+      drawnThumbs.set(canvas, stamp);
     }
-  }, [doc, revision, layerIds, frameIds]);
+  }, [doc, session, revision, layerIds, frameIds]);
 
   const frameCount = Math.max(1, frameIds.length);
 
